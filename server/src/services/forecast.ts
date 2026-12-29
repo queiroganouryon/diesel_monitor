@@ -232,24 +232,26 @@ export function buildWeeklySeries(req: ForecastRequest): WeeklyObs[] {
 
 // Feature names aligned with buildFeatureVector()
 export const FEATURE_SPECS = [
-  { key: 'diesel_lag1', group: 'momentum', label: 'Tendência / Inércia Local' },
-  { key: 'diesel_lag2', group: 'momentum', label: 'Tendência / Inércia Local' },
+  { key: 'diesel_lag1', group: 'momentum', label: 'Variação das Últimas 2 Semanas (Na Bomba)' },
+  { key: 'diesel_lag2', group: 'momentum', label: 'Variação das Últimas 2 Semanas (Na Bomba)' },
   { key: 'brent_brl_lag1', group: 'brent_brl', label: 'Petróleo Brent (em R$)' },
   { key: 'brent_brl_lag2', group: 'brent_brl', label: 'Petróleo Brent (em R$)' },
   { key: 'brent_brl_lag3', group: 'brent_brl', label: 'Petróleo Brent (em R$)' },
   { key: 'usd_lag1', group: 'usd', label: 'Dólar PTAX (Câmbio)' },
-  { key: 'parity_gap', group: 'parity', label: 'Gap de Paridade (Repasse)' },
+  { key: 'parity_gap', group: 'parity', label: 'Gap de Paridade (Atraso vs Brent)' },
   { key: 'ipca_mom', group: 'ipca', label: 'Inflação (IPCA)' },
-  { key: 'season_sin', group: 'season', label: 'Sazonalidade / Safra' },
-  { key: 'season_cos', group: 'season', label: 'Sazonalidade / Safra' },
+  { key: 'season_sin', group: 'season', label: 'Época do Ano (Safra, Frete & Calendário)' },
+  { key: 'season_cos', group: 'season', label: 'Época do Ano (Safra, Frete & Calendário)' },
 ] as const;
 
 const GROUP_DESCRIPTIONS: Record<string, string> = {
   brent_brl: 'Variação recente do petróleo Brent convertido em reais (lags de 1 a 3 semanas)',
   usd: 'Pressão direta da taxa de câmbio PTAX oficial do Banco Central',
   parity: 'Defasagem acumulada entre o nível do diesel na bomba e a média móvel do Brent em R$',
-  momentum: 'Inércia de curto prazo e ritmo de repasse nas semanas imediatamente anteriores',
-  season: 'Ciclo anual de demanda rodoviária, escoamento de safra e entressafra',
+  momentum:
+    'Mede se o preço nos postos já subiu ou caiu nas últimas 2 semanas. Como os postos repassam reajustes aos poucos (e não tudo de uma vez), uma alta ou queda recém-iniciada tende a continuar na semana seguinte.',
+  season:
+    'Captura padrões que se repetem todo ano na mesma época — como escoamento da safra agrícola, pico de frete/varejo no 2º semestre e virada fiscal (ICMS). O efeito por semana é pequeno (~0,1%–0,2%), mas acumula de forma constante ao longo dos meses.',
   ipca: 'Pressão inflacionária mensal (IPCA/BCB) sobre margens, frete e custos operacionais',
 };
 
@@ -935,7 +937,7 @@ function computeEventsInfluence(latestWeek: string, baseEndPrice: number) {
     .prepare(`
       SELECT id, event_date AS eventDate, title, driver, sentiment, impact_pct AS impactPct, url, notes
       FROM custom_events
-      WHERE event_date >= ?
+      WHERE country = 'BR' AND event_date >= ?
       ORDER BY event_date DESC
     `)
     .all(cutoffPast) as {
@@ -953,7 +955,7 @@ function computeEventsInfluence(latestWeek: string, baseEndPrice: number) {
     .prepare(`
       SELECT id, title, source, url, published_at AS publishedAt, driver, sentiment, relevance
       FROM news_events
-      WHERE published_at >= ?
+      WHERE country = 'BR' AND published_at >= ?
       ORDER BY published_at DESC, relevance DESC
       LIMIT 60
     `)

@@ -12,19 +12,17 @@ import {
   YAxis,
 } from 'recharts';
 import {
-  Activity,
   ArrowDownRight,
   ArrowUpRight,
   BarChart3,
-  CheckCircle2,
   ExternalLink,
   Eye,
   Flag,
+  HelpCircle,
   Layers,
   Minus,
   RotateCcw,
   Sliders,
-  Sparkles,
   Zap,
 } from 'lucide-react';
 import type {
@@ -32,7 +30,9 @@ import type {
   FactorTimelinePoint,
   ForecastResponse,
 } from '../../types';
-import { formatDateBr, formatPrice, formatVariation } from '../../lib/format';
+import { formatDateBr, formatVariation } from '../../lib/format';
+import { useBrazilCurrency } from '../../context/CurrencyContext';
+import { useI18n } from '../../context/I18nContext';
 
 interface ForecastSectionProps {
   data: ForecastResponse | null;
@@ -100,7 +100,7 @@ const FACTOR_SERIES_CONFIG: Record<
   },
   momentum: {
     dataKey: 'momentumPct',
-    label: 'Momentum 2 semanas (%)',
+    label: 'Variação das Últimas 2 Semanas na Bomba (%)',
     color: '#2563EB',
     formatTick: (v) => `${v >= 0 ? '+' : ''}${v.toFixed(1)}%`,
     formatVal: (v) => `${v >= 0 ? '+' : ''}${v.toFixed(2).replace('.', ',')}%`,
@@ -114,7 +114,7 @@ const FACTOR_SERIES_CONFIG: Record<
   },
   season: {
     dataKey: 'seasonPct',
-    label: 'Onda Sazonal / Safra (%)',
+    label: 'Efeito da Época do Ano / Safra (% por semana)',
     color: '#8B5CF6',
     formatTick: (v) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`,
     formatVal: (v) => `${v >= 0 ? '+' : ''}${v.toFixed(2).replace('.', ',')}%`,
@@ -146,6 +146,8 @@ export function ForecastSection({
   onChangeScenario,
   chartMarkers,
 }: ForecastSectionProps) {
+  const { fmt, fmtAxis, fmtSubunitDelta, unitLabel } = useBrazilCurrency();
+  const { tx, translateFeature } = useI18n();
   const [historyWindow, setHistoryWindow] = useState<36 | 52 | 104>(52);
   const [showBacktest, setShowBacktest] = useState(true);
   const [showEvents, setShowEvents] = useState(true);
@@ -318,7 +320,35 @@ export function ForecastSection({
   const headline = data?.headline;
   const eventsInf = data?.eventsInfluence;
   const factorTimeline = data?.factorTimeline ?? [];
-  const activeFactorCfg = FACTOR_SERIES_CONFIG[selectedFactorKey] ?? FACTOR_SERIES_CONFIG.brent_brl;
+  const factorLabelsI18n: Record<string, string> = {
+    brent_brl: tx(`Petróleo Brent (em ${unitLabel})`, `Petróleo Brent (en ${unitLabel})`, `Brent Crude (in ${unitLabel})`),
+    momentum: tx(
+      'Variação das Últimas 2 Semanas na Bomba (%)',
+      'Variación en Surtidor Últimas 2 Semanas (%)',
+      'Last 2 Weeks Pump Change (%)'
+    ),
+    parity: tx('Gap de Paridade vs. Brent (%)', 'Brecha de Paridad vs. Brent (%)', 'Parity Gap vs. Brent (%)'),
+    season: tx(
+      'Efeito da Época do Ano / Safra (% por semana)',
+      'Efecto de la Época del Año / Cosecha (% semanal)',
+      'Time-of-Year / Harvest Effect (% per week)'
+    ),
+    ipca: tx('IPCA Mensal BCB (%)', 'IPCA Mensual BCB (%)', 'Monthly CPI IPCA (%)'),
+    usd: tx('Dólar PTAX BCB (R$)', 'Dólar PTAX BCB (R$)', 'USD/BRL Exchange Rate (PTAX)'),
+  };
+  const baseFactorCfg = FACTOR_SERIES_CONFIG[selectedFactorKey] ?? FACTOR_SERIES_CONFIG.brent_brl;
+  const activeFactorCfg =
+    selectedFactorKey === 'brent_brl'
+      ? {
+          ...baseFactorCfg,
+          label: factorLabelsI18n.brent_brl,
+          formatTick: (v: number) => fmtAxis(v),
+          formatVal: (v: number) => `${fmt(v)}/L`,
+        }
+      : {
+          ...baseFactorCfg,
+          label: factorLabelsI18n[selectedFactorKey] ?? baseFactorCfg.label,
+        };
   const activeFactorMeta = features.find((f) => f.key === selectedFactorKey) ?? features[0];
 
   // Clamp fixed popup smoothly inside viewport
@@ -349,14 +379,101 @@ export function ForecastSection({
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-sm font-bold text-slate-900 sm:text-base dark:text-white">
-                  Crescimento &amp; Continuação Preditiva · {data?.scope.name ?? 'Brasil'}
+                  {tx('Crescimento & Continuação Preditiva', 'Crecimiento y Proyección Predictiva', 'Price Growth & Predictive Forecast')} · {data?.scope.name ?? tx('Brasil', 'Brasil', 'Brazil')}
                 </h2>
                 <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">
-                  +{horizon} semanas
+                  +{horizon} {tx('semanas', 'semanas', 'weeks')}
                 </span>
+                {/* Layperson-friendly "?" tooltip explaining model training metrics */}
+                <div className="group relative inline-flex items-center">
+                  <button
+                    type="button"
+                    aria-label={tx('Quais métricas treinam este modelo?', '¿Qué métricas entrenan este modelo?', 'Which metrics train this model?')}
+                    className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition hover:bg-sky-100 hover:text-sky-700 focus:outline-none dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-sky-500/20 dark:hover:text-sky-300"
+                  >
+                    <HelpCircle className="h-3.5 w-3.5" />
+                  </button>
+                  <div className="pointer-events-none invisible absolute left-0 top-7 z-40 w-[320px] rounded-xl border border-slate-200 bg-white/98 p-3.5 text-xs opacity-0 shadow-2xl backdrop-blur-md transition-all duration-150 group-hover:visible group-hover:opacity-100 sm:w-[360px] dark:border-slate-700 dark:bg-slate-900/98">
+                    <div className="font-bold text-slate-900 dark:text-white">
+                      {tx('O que o modelo usa para prever o preço?', '¿Qué usa el modelo para predecir el precio?', 'What signals does the model use?')}
+                    </div>
+                    <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                      {tx(
+                        'Ele cruza ',
+                        'Cruza ',
+                        'It combines '
+                      )}
+                      <strong>
+                        {metrics?.trainingWeeks ?? 109} {tx('semanas', 'semanas', 'weeks')}
+                      </strong>{' '}
+                      {tx(
+                        'de histórico real com 6 sinais de mercado:',
+                        'de historial real con 6 señales de mercado:',
+                        'of official history with 6 market signals:'
+                      )}
+                    </p>
+                    <ul className="mt-2 space-y-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+                      <li>
+                        <strong className="text-slate-800 dark:text-slate-100">
+                          1. {tx('Petróleo Brent em R$:', 'Petróleo Brent en R$:', 'Brent Crude in BRL:')}
+                        </strong>{' '}
+                        {tx(
+                          'preço do barril convertido para reais (com defasagem de 1 a 3 semanas).',
+                          'precio del barril convertido a reales (con rezago de 1 a 3 semanas).',
+                          'crude oil barrel converted into BRL (1 to 3-week lag).'
+                        )}
+                      </li>
+                      <li>
+                        <strong className="text-slate-800 dark:text-slate-100">
+                          2. {tx('Variação das últimas 2 semanas (na bomba):', 'Variación de las últimas 2 semanas (en surtidor):', 'Last 2 weeks pump change (carry-over):')}
+                        </strong>{' '}
+                        {tx(
+                          'mede o quanto o preço nos postos já subiu ou caiu recentemente — como os postos repassam reajustes aos poucos, um movimento iniciado costuma continuar na semana seguinte.',
+                          'mide cuánto subió o bajó el precio en estaciones recientemente — como el traslado de costos es gradual, un movimiento iniciado suele continuar la semana siguiente.',
+                          'measures how much station prices rose or fell over the last 2 weeks — because stations adjust gradually, a move that started tends to carry into next week.'
+                        )}
+                      </li>
+                      <li>
+                        <strong className="text-slate-800 dark:text-slate-100">
+                          3. {tx('Gap de paridade:', 'Brecha de paridad:', 'Parity gap:')}
+                        </strong>{' '}
+                        {tx(
+                          'se o preço na bomba está atrasado ou adiantado frente ao petróleo.',
+                          'si el precio en surtidor está atrasado o adelantado frente al petróleo.',
+                          'whether pump prices are lagging behind or ahead of crude oil.'
+                        )}
+                      </li>
+                      <li>
+                        <strong className="text-slate-800 dark:text-slate-100">
+                          4. {tx('Dólar PTAX (BCB):', 'Dólar PTAX (BCB):', 'USD/BRL FX Rate (PTAX):')}
+                        </strong>{' '}
+                        {tx(
+                          'oscilação do câmbio oficial que encarece ou barateia importações.',
+                          'oscilación del tipo de cambio oficial que encarece o abarata importaciones.',
+                          'official FX movements that raise or lower fuel import costs.'
+                        )}
+                      </li>
+                      <li>
+                        <strong className="text-slate-800 dark:text-slate-100">
+                          5. {tx('IPCA & Época do Ano (Safra/Calendário):', 'IPCA y Época del Año (Calendario):', 'Inflation (IPCA) & Time of Year (Calendar):')}
+                        </strong>{' '}
+                        {tx(
+                          'inflação mensal (BCB) + padrões que se repetem todo ano na mesma época (safra, pico de frete no 2º semestre e virada de ICMS) — pequenos por semana (~0,1%), mas acumulativos ao longo dos meses.',
+                          'inflación mensual (BCB) + patrones anuales recurrentes (cosecha, pico logístico del 2º semestre y cambios fiscales) — pequeños por semana (~0,1%), pero acumulativos mes a mes.',
+                          'monthly inflation (BCB) + recurring annual patterns (harvest hauling, H2 freight peaks & tax calendar) — small per week (~0.1%), but compounding steadily across months.'
+                        )}
+                      </li>
+                    </ul>
+                  </div>
+                </div>
               </div>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                {productLabel} · Série oficial ANP + projeção Ensemble ML · passe o mouse nos marcadores de eventos para abrir a matéria
+                {productLabel} ·{' '}
+                {tx(
+                  'Série oficial ANP + projeção Ensemble ML · passe o mouse nos marcadores de eventos para abrir a matéria',
+                  'Serie oficial ANP + proyección Ensemble ML · pasa el mouse sobre los eventos para abrir la noticia',
+                  'Official ANP series + Ensemble ML forecast · hover event markers to open the source article'
+                )}
               </p>
             </div>
 
@@ -469,8 +586,8 @@ export function ForecastSection({
                     tick={{ fill: tickFill, fontSize: 11 }}
                     tickLine={false}
                     axisLine={false}
-                    width={62}
-                    tickFormatter={(v: number) => `R$ ${v.toFixed(2).replace('.', ',')}`}
+                    width={66}
+                    tickFormatter={(v: number) => fmtAxis(v)}
                   />
 
                   {splitLabel && (
@@ -532,7 +649,7 @@ export function ForecastSection({
                               <div className="flex items-center justify-between gap-4">
                                 <span className="text-slate-600 dark:text-slate-300">Realizado ANP</span>
                                 <strong className="font-mono-num text-sm text-emerald-700 dark:text-emerald-400">
-                                  {formatPrice(pt.actual)}/L
+                                  {fmt(pt.actual)}/L
                                 </strong>
                               </div>
                             )}
@@ -541,7 +658,7 @@ export function ForecastSection({
                               <div className="flex items-center justify-between gap-4">
                                 <span className="text-violet-600 dark:text-violet-400">Backtest ML</span>
                                 <strong className="font-mono-num text-violet-700 dark:text-violet-300">
-                                  {formatPrice(pt.backtestPred)}/L
+                                  {fmt(pt.backtestPred)}/L
                                 </strong>
                               </div>
                             )}
@@ -556,26 +673,26 @@ export function ForecastSection({
                                     className="font-mono-num text-sm"
                                     style={{ color: forecastColor }}
                                   >
-                                    {formatPrice(pt.forecastPred)}/L
+                                    {fmt(pt.forecastPred)}/L
                                   </strong>
                                 </div>
                                 {isCustomScenario && pt.baseForecastPred !== null && (
                                   <div className="flex items-center justify-between gap-4 text-[11px] text-slate-500">
                                     <span>Cenário Base</span>
-                                    <span className="font-mono-num">{formatPrice(pt.baseForecastPred)}/L</span>
+                                    <span className="font-mono-num">{fmt(pt.baseForecastPred)}/L</span>
                                   </div>
                                 )}
                                 <div className="rounded-lg bg-slate-50 px-2 py-1.5 text-[11px] text-slate-600 dark:bg-slate-800/80 dark:text-slate-300">
                                   <div className="flex justify-between">
                                     <span>IC 80%:</span>
                                     <span className="font-mono-num font-semibold">
-                                      {formatPrice(pt.low80)} – {formatPrice(pt.high80)}
+                                      {fmt(pt.low80)} – {fmt(pt.high80)}
                                     </span>
                                   </div>
                                   <div className="flex justify-between text-slate-400">
                                     <span>IC 95%:</span>
                                     <span className="font-mono-num">
-                                      {formatPrice(pt.low95)} – {formatPrice(pt.high95)}
+                                      {fmt(pt.low95)} – {fmt(pt.high95)}
                                     </span>
                                   </div>
                                 </div>
@@ -747,7 +864,7 @@ export function ForecastSection({
                       >
                         Pulso atual: {formatVariation(eventsInf.totalPulsePct)} (
                         {eventsInf.totalPulseAbs >= 0 ? '+' : '-'}
-                        {formatPrice(Math.abs(eventsInf.totalPulseAbs))}/L)
+                        {fmt(Math.abs(eventsInf.totalPulseAbs))}/L)
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -757,7 +874,7 @@ export function ForecastSection({
                       <strong className="font-mono-num">{formatVariation(eventsInf.customPulsePct)}</strong> ·
                       Estimativa ajustada:{' '}
                       <strong className="font-mono-num text-slate-800 dark:text-slate-200">
-                        {formatPrice(eventsInf.eventAdjustedEndPrice)}/L
+                        {fmt(eventsInf.eventAdjustedEndPrice)}/L
                       </strong>
                     </p>
                   </div>
@@ -859,10 +976,14 @@ export function ForecastSection({
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                    Simulador &ldquo;E se?&rdquo;
+                    {tx('Simulador "E se?"', 'Simulador "¿Qué pasaría si?"', '"What-If" Simulator')}
                   </h3>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Teste choques de câmbio, petróleo e refinaria
+                    {tx(
+                      'Teste choques de câmbio, petróleo e refinaria',
+                      'Prueba shocks de tipo de cambio, petróleo y refinería',
+                      'Test FX, Brent crude, and refinery/tax shocks'
+                    )}
                   </p>
                 </div>
               </div>
@@ -874,14 +995,14 @@ export function ForecastSection({
                   className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
                 >
                   <RotateCcw className="h-3 w-3" />
-                  Base
+                  {tx('Base', 'Base', 'Reset')}
                 </button>
               )}
             </div>
 
             <div>
               <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                Horizonte da projeção
+                {tx('Horizonte da projeção', 'Horizonte de proyección', 'Forecast horizon')}
               </span>
               <div className="mt-1.5 grid grid-cols-3 gap-1.5 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
                 {([4, 8, 12] as const).map((h) => (
@@ -895,7 +1016,7 @@ export function ForecastSection({
                         : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
                     }`}
                   >
-                    {h} semanas
+                    {h} {tx('semanas', 'semanas', 'weeks')}
                   </button>
                 ))}
               </div>
@@ -903,7 +1024,7 @@ export function ForecastSection({
 
             <div>
               <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                Cenários prontos
+                {tx('Cenários prontos', 'Escenarios predefinidos', 'Preset scenarios')}
               </span>
               <div className="mt-1.5 grid grid-cols-3 gap-1.5">
                 <button
@@ -911,7 +1032,7 @@ export function ForecastSection({
                   onClick={() => applyPreset('optimistic')}
                   className="rounded-xl border border-emerald-200/90 bg-emerald-50/70 px-2 py-1.5 text-[11px] font-semibold text-emerald-800 transition hover:bg-emerald-100/80 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/20"
                 >
-                  Otimista
+                  {tx('Otimista', 'Optimista', 'Optimistic')}
                 </button>
                 <button
                   type="button"
@@ -922,14 +1043,14 @@ export function ForecastSection({
                       : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
                   }`}
                 >
-                  Base (Atual)
+                  {tx('Base (Atual)', 'Base (Actual)', 'Base (Current)')}
                 </button>
                 <button
                   type="button"
                   onClick={() => applyPreset('stress')}
                   className="rounded-xl border border-rose-200/90 bg-rose-50/70 px-2 py-1.5 text-[11px] font-semibold text-rose-800 transition hover:bg-rose-100/80 dark:border-rose-500/25 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20"
                 >
-                  Estresse
+                  {tx('Estresse', 'Estrés', 'Stress')}
                 </button>
               </div>
             </div>
@@ -938,7 +1059,7 @@ export function ForecastSection({
               <div className="rounded-xl bg-slate-50/90 p-3 dark:bg-slate-800/60">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-slate-700 dark:text-slate-200">
-                    Dólar PTAX (alvo)
+                    {tx('Dólar PTAX (alvo)', 'Dólar PTAX (objetivo)', 'Target USD/BRL FX')}
                   </span>
                   <span className="font-mono-num font-bold text-slate-900 dark:text-white">
                     R$ {activeUsd.toFixed(2).replace('.', ',')}
@@ -964,7 +1085,7 @@ export function ForecastSection({
               <div className="rounded-xl bg-slate-50/90 p-3 dark:bg-slate-800/60">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-slate-700 dark:text-slate-200">
-                    Petróleo Brent (barril)
+                    {tx('Petróleo Brent (barril)', 'Petróleo Brent (barril)', 'Brent Crude (barrel)')}
                   </span>
                   <span className="font-mono-num font-bold text-slate-900 dark:text-white">
                     US$ {activeBrent.toFixed(1).replace('.', ',')}
@@ -990,7 +1111,7 @@ export function ForecastSection({
               <div className="rounded-xl bg-slate-50/90 p-3 dark:bg-slate-800/60">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-slate-700 dark:text-slate-200">
-                    Choque Refinaria / ICMS
+                    {tx('Choque Refinaria / ICMS', 'Shock Refinería / Impuestos', 'Refinery / Tax Shock')}
                   </span>
                   <span
                     className={`font-mono-num font-bold ${
@@ -1017,9 +1138,9 @@ export function ForecastSection({
                   className="mt-2 h-1.5 w-full cursor-pointer accent-amber-500"
                 />
                 <div className="mt-1 flex justify-between text-[10px] text-slate-400">
-                  <span>-10% (Alívio)</span>
+                  <span>-10% ({tx('Alívio', 'Alivio', 'Relief')})</span>
                   <span>0%</span>
-                  <span>+15% (Choque)</span>
+                  <span>+15% ({tx('Choque', 'Shock', 'Shock')})</span>
                 </div>
               </div>
             </div>
@@ -1036,14 +1157,14 @@ export function ForecastSection({
               <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                 <span>
                   {isCustomScenario
-                    ? `Projeção ativa (${horizon} sem.)`
-                    : `Projeção base (${horizon} sem.)`}
+                    ? tx(`Projeção ativa (${horizon} sem.)`, `Proyección activa (${horizon} sem.)`, `Active scenario (${horizon} wks)`)
+                    : tx(`Projeção base (${horizon} sem.)`, `Proyección base (${horizon} sem.)`, `Baseline forecast (${horizon} wks)`)}
                 </span>
                 <span>{formatDateBr(headline.projectedWeek)}</span>
               </div>
               <div className="mt-1.5 flex items-baseline justify-between gap-2">
                 <span className="font-mono-num text-xl font-bold text-slate-900 dark:text-white">
-                  {formatPrice(headline.projectedPrice)}
+                  {fmt(headline.projectedPrice)}
                   <span className="text-xs font-normal text-slate-400">/L</span>
                 </span>
                 <span
@@ -1067,10 +1188,10 @@ export function ForecastSection({
               </div>
               {isCustomScenario && (
                 <p className="mt-1.5 text-[11px] text-amber-900 dark:text-amber-200">
-                  Diferença frente à Base ({formatPrice(headline.baseProjectedPrice)}):{' '}
+                  Diferença frente à Base ({fmt(headline.baseProjectedPrice)}):{' '}
                   <strong className="font-mono-num">
                     {headline.scenarioDiffAbs >= 0 ? '+' : '-'}
-                    {formatPrice(Math.abs(headline.scenarioDiffAbs))}/L
+                    {fmt(Math.abs(headline.scenarioDiffAbs))}/L
                   </strong>
                 </p>
               )}
@@ -1079,230 +1200,123 @@ export function ForecastSection({
         </aside>
       </div>
 
-      {/* Model Transparency + What Influences Price Most vs Least + Comparison Chart vs Actual Price */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Feature Importance (clickable to inspect vs Real Price!) */}
-        <section className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs sm:p-5 lg:col-span-7 dark:border-slate-800 dark:bg-[#111827]">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
-                <BarChart3 className="h-4 w-4" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                  O que Mais e Menos Influencia o Diesel ({data?.scope.name ?? 'Brasil'})
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Clique em qualquer fator para comparar sua curva com o preço real no gráfico abaixo
-                </p>
-              </div>
+      {/* What Influences Price Most vs Least (clickable to inspect vs Real Price!) */}
+      <section className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs sm:p-5 dark:border-slate-800 dark:bg-[#111827]">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
+              <BarChart3 className="h-4 w-4" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                {tx(
+                  'O que Mais e Menos Influencia o Diesel',
+                  'Qué Más y Menos Influye en el Diésel',
+                  'Top & Bottom Diesel Price Drivers'
+                )}{' '}
+                ({data?.scope.name ?? tx('Brasil', 'Brasil', 'Brazil')})
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {tx(
+                  'Clique em qualquer fator para comparar sua curva com o preço real no gráfico abaixo',
+                  'Haz clic en cualquier factor para comparar su curva con el precio real en el gráfico de abajo',
+                  'Click any driver to overlay its curve against the actual pump price below'
+                )}
+              </p>
             </div>
           </div>
+        </div>
 
-          <div className="space-y-2.5">
-            {features.map((f, idx) => {
-              const isTop = idx === 0;
-              const isBottom = idx === features.length - 1;
-              const isSelected = selectedFactorKey === f.key;
-              return (
-                <button
-                  key={f.key}
-                  type="button"
-                  onClick={() => {
-                    setSelectedFactorKey(f.key);
-                    setFactorChartMode('overlay');
-                  }}
-                  className={`w-full rounded-xl border p-3 text-left transition ${
-                    isSelected
-                      ? 'border-emerald-500 bg-emerald-50/50 ring-1 ring-emerald-500/25 dark:border-emerald-400 dark:bg-emerald-500/10'
-                      : 'border-slate-100 bg-slate-50/60 hover:border-slate-200 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900/40 dark:hover:border-slate-700'
-                  }`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`flex h-5 w-5 items-center justify-center rounded-md text-[11px] font-bold ${
-                          isTop
-                            ? 'bg-emerald-600 text-white'
-                            : 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
-                        }`}
-                      >
-                        {f.rank}
-                      </span>
-                      <span className="text-xs font-bold text-slate-900 dark:text-white">
-                        {f.label}
-                      </span>
-                      {isTop && (
-                        <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold uppercase text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
-                          Maior influência
-                        </span>
-                      )}
-                      {isBottom && features.length > 2 && (
-                        <span className="rounded bg-slate-200/80 px-1.5 py-0.5 text-[9px] font-bold uppercase text-slate-600 dark:bg-slate-700 dark:text-slate-300">
-                          Menor influência
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-2 text-[11px]">
-                      <span className="font-mono-num text-slate-500 dark:text-slate-400">
-                        r = {f.correlation.toFixed(2).replace('.', ',')}
-                      </span>
-                      <span
-                        className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${
-                          f.direction === 'alta'
-                            ? 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
-                            : f.direction === 'queda'
-                              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
-                              : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                        }`}
-                      >
-                        {f.direction === 'alta'
-                          ? 'Sinal: Alta'
-                          : f.direction === 'queda'
-                            ? 'Sinal: Queda'
-                            : 'Neutro'}
-                      </span>
-                      <strong className="font-mono-num w-12 text-right text-xs text-slate-900 dark:text-white">
-                        {f.weightPct.toFixed(1).replace('.', ',')}%
-                      </strong>
-                    </div>
-                  </div>
-
-                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-800">
-                    <div
-                      className={`h-full rounded-full transition-all duration-500 ${
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          {features.map((f, idx) => {
+            const isTop = idx === 0;
+            const isBottom = idx === features.length - 1;
+            const isSelected = selectedFactorKey === f.key;
+            const tr = translateFeature(f.key, f.label, f.description, { country: 'BR' });
+            return (
+              <button
+                key={f.key}
+                type="button"
+                onClick={() => {
+                  setSelectedFactorKey(f.key);
+                  setFactorChartMode('overlay');
+                }}
+                className={`w-full rounded-xl border p-3 text-left transition ${
+                  isSelected
+                    ? 'border-emerald-500 bg-emerald-50/50 ring-1 ring-emerald-500/25 dark:border-emerald-400 dark:bg-emerald-500/10'
+                    : 'border-slate-100 bg-slate-50/60 hover:border-slate-200 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900/40 dark:hover:border-slate-700'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`flex h-5 w-5 items-center justify-center rounded-md text-[11px] font-bold ${
                         isTop
-                          ? 'bg-emerald-500'
-                          : idx === 1
-                            ? 'bg-sky-500'
-                            : idx === 2
-                              ? 'bg-amber-500'
-                              : 'bg-slate-400 dark:bg-slate-500'
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
                       }`}
-                      style={{ width: `${Math.max(4, Math.min(100, f.weightPct * 2.2))}%` }}
-                    />
+                    >
+                      {f.rank}
+                    </span>
+                    <span className="text-xs font-bold text-slate-900 dark:text-white">
+                      {tr.label}
+                    </span>
+                    {isTop && (
+                      <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold uppercase text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
+                        {tx('Maior influência', 'Mayor influencia', 'Top driver')}
+                      </span>
+                    )}
+                    {isBottom && features.length > 2 && (
+                      <span className="rounded bg-slate-200/80 px-1.5 py-0.5 text-[9px] font-bold uppercase text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                        {tx('Menor influência', 'Menor influencia', 'Lowest weight')}
+                      </span>
+                    )}
                   </div>
-                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                    {f.description}
-                  </p>
-                </button>
-              );
-            })}
-          </div>
-        </section>
 
-        {/* Walk-Forward Model Validation & Transparency */}
-        <section className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs sm:p-5 lg:col-span-5 dark:border-slate-800 dark:bg-[#111827]">
-          <div>
-            <div className="mb-4 flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-400">
-                <Sparkles className="h-4 w-4" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                  Consistência &amp; Validação do Modelo ML
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Backtest temporal walk-forward fora da amostra (sem vazamento futuro)
+                  <div className="flex items-center gap-2 text-[11px]">
+                    <span
+                      className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${
+                        f.direction === 'alta'
+                          ? 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
+                          : f.direction === 'queda'
+                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                            : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                      }`}
+                    >
+                      {f.direction === 'alta'
+                        ? tx('Sinal: Alta', 'Señal: Alza', 'Signal: Up')
+                        : f.direction === 'queda'
+                          ? tx('Sinal: Queda', 'Señal: Baja', 'Signal: Down')
+                          : tx('Neutro', 'Neutro', 'Neutral')}
+                    </span>
+                    <strong className="font-mono-num w-12 text-right text-xs text-slate-900 dark:text-white">
+                      {f.weightPct.toFixed(1).replace('.', ',')}%
+                    </strong>
+                  </div>
+                </div>
+
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-800">
+                  <div
+                    className={`h-full rounded-full transition-all duration-500 ${
+                      isTop
+                        ? 'bg-emerald-500'
+                        : idx === 1
+                          ? 'bg-sky-500'
+                          : idx === 2
+                            ? 'bg-amber-500'
+                            : 'bg-slate-400 dark:bg-slate-500'
+                    }`}
+                    style={{ width: `${Math.max(4, Math.min(100, f.weightPct * 2.2))}%` }}
+                  />
+                </div>
+                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                  {tr.description}
                 </p>
-              </div>
-            </div>
-
-            {metrics && (
-              <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/70">
-                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                    Erro Médio (MAPE)
-                  </span>
-                  <div className="mt-1 font-mono-num text-xl font-bold text-emerald-700 dark:text-emerald-400">
-                    {metrics.mape.toFixed(2).replace('.', ',')}%
-                  </div>
-                  <span className="text-[10px] text-slate-400">
-                    MAE: {formatPrice(metrics.mae, 3)}/L
-                  </span>
-                </div>
-
-                <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/70">
-                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                    Acerto Direcional
-                  </span>
-                  <div className="mt-1 font-mono-num text-xl font-bold text-slate-900 dark:text-white">
-                    {metrics.directionalAccuracy.toFixed(1).replace('.', ',')}%
-                  </div>
-                  <span className="text-[10px] text-slate-400">
-                    Sobe vs. cai nas {metrics.backtestWeeks} sem.
-                  </span>
-                </div>
-
-                <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/70">
-                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                    Erro Quadrático (RMSE)
-                  </span>
-                  <div className="mt-1 font-mono-num text-xl font-bold text-slate-900 dark:text-white">
-                    {formatPrice(metrics.rmse, 3)}
-                  </div>
-                  <span className="text-[10px] text-slate-400">por litro (1 sem. à frente)</span>
-                </div>
-
-                <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/70">
-                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                    Ajuste (R² Backtest)
-                  </span>
-                  <div className="mt-1 font-mono-num text-xl font-bold text-sky-700 dark:text-sky-400">
-                    {metrics.r2.toFixed(2).replace('.', ',')}
-                  </div>
-                  <span className="text-[10px] text-slate-400">
-                    {metrics.trainingWeeks} semanas oficiais
-                  </span>
-                </div>
-              </div>
-            )}
-
-            {metrics && (
-              <div className="mt-4 space-y-2.5 rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 text-xs dark:border-slate-800 dark:bg-slate-900/50">
-                <div className="flex items-center justify-between font-semibold text-slate-700 dark:text-slate-200">
-                  <span className="flex items-center gap-1.5">
-                    <Activity className="h-3.5 w-3.5 text-violet-500" />
-                    Composição ótima do Ensemble
-                  </span>
-                  <span className="font-mono-num text-[11px] text-slate-500">
-                    λ = {data?.model?.bestLambda}
-                  </span>
-                </div>
-                <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-                  <div
-                    className="bg-emerald-500"
-                    style={{ width: `${metrics.ridgeWeightPct}%` }}
-                  />
-                  <div
-                    className="bg-violet-500"
-                    style={{ width: `${metrics.holtWeightPct}%` }}
-                  />
-                </div>
-                <div className="flex justify-between text-[11px] text-slate-500 dark:text-slate-400">
-                  <span className="flex items-center gap-1">
-                    <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                    Ridge Multivariado ({metrics.ridgeWeightPct}%)
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <span className="h-2 w-2 rounded-full bg-violet-500" />
-                    Holt-Winters ({metrics.holtWeightPct}%)
-                  </span>
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="mt-4 flex items-start gap-2 rounded-xl border border-emerald-200/70 bg-emerald-50/60 p-3 text-[11px] text-emerald-900 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-200">
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-            <p>
-              Para comparar este Ensemble com outros 8 modelos (Elastic Net, Lasso, Gradient Boosting,
-              k-NN, AR(4) e Baseline), abra a nova aba <strong>Bateria de Modelos (Lab)</strong> no topo.
-            </p>
-          </div>
-        </section>
-      </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
       {/* NEW: Interactive Factor Influence vs. Real Diesel Price Chart */}
       {factorTimeline.length > 0 && (
@@ -1315,13 +1329,29 @@ export function ForecastSection({
               <div>
                 <h3 className="text-sm font-bold text-slate-900 sm:text-base dark:text-white">
                   {factorChartMode === 'overlay'
-                    ? `Influência Comparada ao Preço Real: ${activeFactorCfg.label} × Diesel ANP`
-                    : 'Decomposição Semanal da Influência ML (R$/L por Fator) × Preço Real'}
+                    ? tx(
+                        `Influência Comparada ao Preço Real: ${activeFactorCfg.label} × Diesel ANP`,
+                        `Influencia Comparada al Precio Real: ${activeFactorCfg.label} × Diésel ANP`,
+                        `Driver vs. Actual Price: ${activeFactorCfg.label} × ANP Diesel`
+                      )
+                    : tx(
+                        `Decomposição Semanal da Influência ML (${unitLabel} por Fator) × Preço Real`,
+                        `Descomposición Semanal ML (${unitLabel} por Factor) × Precio Real`,
+                        `Weekly ML Attribution (${unitLabel} per Driver) × Actual Price`
+                      )}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   {factorChartMode === 'overlay'
-                    ? `Visualize diretamente como ${activeFactorCfg.label.toLowerCase()} antecipa ou acompanha o preço oficial na bomba (peso ML ${activeFactorMeta?.weightPct.toFixed(1).replace('.', ',') ?? '—'}%, r = ${activeFactorMeta?.correlation.toFixed(2).replace('.', ',') ?? '—'})`
-                    : 'Quanto cada variável empurrou o modelo para cima (+) ou para baixo (−) semana a semana frente ao preço realizado'}
+                    ? tx(
+                        `Visualize diretamente como ${activeFactorCfg.label.toLowerCase()} antecipa ou acompanha o preço oficial na bomba (peso ML ${activeFactorMeta?.weightPct.toFixed(1).replace('.', ',') ?? '—'}%, r = ${activeFactorMeta?.correlation.toFixed(2).replace('.', ',') ?? '—'})`,
+                        `Visualiza cómo ${activeFactorCfg.label.toLowerCase()} anticipa o acompaña el precio oficial en surtidor (peso ML ${activeFactorMeta?.weightPct.toFixed(1).replace('.', ',') ?? '—'}%, r = ${activeFactorMeta?.correlation.toFixed(2).replace('.', ',') ?? '—'})`,
+                        `See how ${activeFactorCfg.label.toLowerCase()} leads or tracks official pump prices (ML weight ${activeFactorMeta?.weightPct.toFixed(1) ?? '—'}%, r = ${activeFactorMeta?.correlation.toFixed(2) ?? '—'})`
+                      )
+                    : tx(
+                        'Quanto cada variável empurrou o modelo para cima (+) ou para baixo (−) semana a semana frente ao preço realizado',
+                        'Cuánto empujó cada variable el modelo hacia arriba (+) o hacia abajo (−) semana a semana',
+                        'How much each driver pushed the forecast up (+) or down (−) week by week vs. actual price'
+                      )}
                 </p>
               </div>
             </div>
@@ -1337,7 +1367,7 @@ export function ForecastSection({
                     : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
                 }`}
               >
-                Fator vs. Preço Real
+                {tx('Fator vs. Preço Real', 'Factor vs. Precio Real', 'Driver vs. Actual Price')}
               </button>
               <button
                 type="button"
@@ -1348,7 +1378,7 @@ export function ForecastSection({
                     : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
                 }`}
               >
-                Decomposição Semanal (ML)
+                {tx('Decomposição Semanal (ML)', 'Descomposición Semanal (ML)', 'Weekly Breakdown (ML)')}
               </button>
             </div>
           </div>
@@ -1360,6 +1390,7 @@ export function ForecastSection({
                 const cfg = FACTOR_SERIES_CONFIG[f.key];
                 if (!cfg) return null;
                 const active = selectedFactorKey === f.key;
+                const tr = translateFeature(f.key, f.label, f.description, { country: 'BR' });
                 return (
                   <button
                     key={f.key}
@@ -1372,7 +1403,7 @@ export function ForecastSection({
                     }`}
                   >
                     <span className="h-2 w-2 rounded-full" style={{ backgroundColor: cfg.color }} />
-                    {f.label}
+                    {tr.label}
                     <span className="font-mono-num text-[10px] opacity-75">
                       {f.weightPct.toFixed(0)}%
                     </span>
@@ -1401,8 +1432,8 @@ export function ForecastSection({
                     tick={{ fill: actualColor, fontSize: 11 }}
                     tickLine={false}
                     axisLine={false}
-                    width={62}
-                    tickFormatter={(v: number) => `R$ ${v.toFixed(2).replace('.', ',')}`}
+                    width={66}
+                    tickFormatter={(v: number) => fmtAxis(v)}
                   />
                   <YAxis
                     yAxisId="factor"
@@ -1411,7 +1442,7 @@ export function ForecastSection({
                     tick={{ fill: activeFactorCfg.color, fontSize: 11 }}
                     tickLine={false}
                     axisLine={false}
-                    width={62}
+                    width={66}
                     tickFormatter={activeFactorCfg.formatTick}
                   />
                   <Tooltip
@@ -1431,7 +1462,7 @@ export function ForecastSection({
                                 Preço Real Diesel ANP
                               </span>
                               <strong className="font-mono-num text-emerald-700 dark:text-emerald-400">
-                                {formatPrice(pt.actual)}/L
+                                {fmt(pt.actual)}/L
                               </strong>
                             </div>
                             <div className="flex items-center justify-between gap-4">
@@ -1492,8 +1523,8 @@ export function ForecastSection({
                     tick={{ fill: tickFill, fontSize: 11 }}
                     tickLine={false}
                     axisLine={false}
-                    width={62}
-                    tickFormatter={(v: number) => `${v >= 0 ? '+' : ''}${(v * 100).toFixed(1)}¢`}
+                    width={68}
+                    tickFormatter={(v: number) => fmtSubunitDelta(v)}
                   />
                   <YAxis
                     yAxisId="price"
@@ -1502,8 +1533,8 @@ export function ForecastSection({
                     tick={{ fill: actualColor, fontSize: 11 }}
                     tickLine={false}
                     axisLine={false}
-                    width={62}
-                    tickFormatter={(v: number) => `R$ ${v.toFixed(2).replace('.', ',')}`}
+                    width={66}
+                    tickFormatter={(v: number) => fmtAxis(v)}
                   />
                   <ReferenceLine yAxisId="contrib" y={0} stroke={isDark ? '#475569' : '#94A3B8'} />
                   <Tooltip
@@ -1511,19 +1542,23 @@ export function ForecastSection({
                       if (!active || !payload || payload.length === 0) return null;
                       const pt = payload[0].payload as FactorTimelinePoint;
                       const rows: [string, number, string][] = [
-                        ['Petróleo Brent (R$)', pt.contribBrent, '#F59E0B'],
-                        ['Inércia / Momentum', pt.contribMomentum, '#2563EB'],
-                        ['Gap de Paridade', pt.contribParity, '#EC4899'],
-                        ['Sazonalidade / Safra', pt.contribSeason, '#8B5CF6'],
-                        ['Inflação (IPCA)', pt.contribIpca, '#06B6D4'],
-                        ['Dólar PTAX isolado', pt.contribUsd, '#EA580C'],
+                        [tx('Petróleo Brent (R$)', 'Petróleo Brent (R$)', 'Brent Crude (BRL)'), pt.contribBrent, '#F59E0B'],
+                        [
+                          tx('Variação Últimas 2 Sem. (Bomba)', 'Variación Últimas 2 Sem. (Surtidor)', 'Last 2 Wks Pump Change'),
+                          pt.contribMomentum,
+                          '#2563EB',
+                        ],
+                        [tx('Gap de Paridade', 'Brecha de Paridad', 'Parity Gap'), pt.contribParity, '#EC4899'],
+                        [tx('Época do Ano (Safra/Calendário)', 'Época del Año (Calendario)', 'Time of Year (Calendar)'), pt.contribSeason, '#8B5CF6'],
+                        [tx('Inflação (IPCA)', 'Inflación (IPCA)', 'Inflation (IPCA)'), pt.contribIpca, '#06B6D4'],
+                        [tx('Dólar PTAX isolado', 'Dólar PTAX aislado', 'USD/BRL FX (isolated)'), pt.contribUsd, '#EA580C'],
                       ];
                       return (
                         <div className="min-w-[235px] rounded-xl border border-slate-200 bg-white/95 p-3 text-xs shadow-xl backdrop-blur-md dark:border-slate-700 dark:bg-slate-900/95">
                           <div className="flex items-center justify-between font-bold text-slate-900 dark:text-white">
                             <span>Semana {formatDateBr(pt.week)}</span>
                             <span className="font-mono-num text-emerald-600 dark:text-emerald-400">
-                              {formatPrice(pt.actual)}/L
+                              {fmt(pt.actual)}/L
                             </span>
                           </div>
                           <div className="mt-2 space-y-1 text-[11px]">
@@ -1542,8 +1577,7 @@ export function ForecastSection({
                                         : 'text-slate-400'
                                   }`}
                                 >
-                                  {v >= 0 ? '+' : ''}
-                                  {(v * 100).toFixed(1).replace('.', ',')}¢
+                                  {fmtSubunitDelta(v)}
                                 </strong>
                               </div>
                             ))}
@@ -1646,7 +1680,7 @@ export function ForecastSection({
                 >
                   {formatVariation(hoveredEvent.marker.observedDelta2wPct)}
                   {hoveredEvent.marker.observedDelta2wAbs !== null &&
-                    ` (${hoveredEvent.marker.observedDelta2wAbs >= 0 ? '+' : '-'}${formatPrice(
+                    ` (${hoveredEvent.marker.observedDelta2wAbs >= 0 ? '+' : '-'}${fmt(
                       Math.abs(hoveredEvent.marker.observedDelta2wAbs)
                     )})`}
                 </strong>

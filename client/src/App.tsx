@@ -1,10 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppWalkthroughModal } from './components/AppWalkthroughModal';
 import { BrazilMap } from './components/BrazilMap';
 import { FilterBar } from './components/FilterBar';
 import { Header } from './components/Header';
 import { IntelligenceTab } from './components/intelligence/IntelligenceTab';
 import { KpiCards } from './components/KpiCards';
+import { LatamCountryView } from './components/latam/LatamCountryView';
+import { LatamIntelligenceView } from './components/latam/LatamIntelligenceView';
+import { LatamOverviewView } from './components/latam/LatamOverviewView';
 import { ModelArenaTab } from './components/models/ModelArenaTab';
+import { BrazilCurrencyProvider } from './context/CurrencyContext';
+import { useI18n } from './context/I18nContext';
 import { PriceTrendChart } from './components/PriceTrendChart';
 import { RankingPanel } from './components/RankingPanel';
 import { StationsTable } from './components/StationsTable';
@@ -23,6 +29,7 @@ import type {
 } from './types';
 
 export function App() {
+  const { tx } = useI18n();
   const {
     filters,
     updateFilters,
@@ -46,7 +53,23 @@ export function App() {
   const [loadingSeries, setLoadingSeries] = useState(true);
   const [highlightedId, setHighlightedId] = useState<number | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
+  const [usdBrl, setUsdBrl] = useState<number>(5.65);
+  const [guideOpen, setGuideOpen] = useState(false);
   const wasSyncingRef = useRef(false);
+
+  // Load live official BCB USD/BRL rate for global Brazil currency conversion
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getLatamFx()
+      .then((res) => {
+        if (!cancelled && res.USD_BRL?.value > 0) setUsdBrl(res.USD_BRL.value);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshTick]);
 
   const toggleTheme = useCallback(() => {
     setIsDark((prev) => {
@@ -214,23 +237,81 @@ export function App() {
     }
   };
 
+  const handleChangeCountry = (nextCountry: typeof filters.country) => {
+    setHighlightedId(null);
+    updateFilters({
+      country: nextCountry,
+      admin1Code: undefined,
+      // Model Arena is Brazil-specific; fall back to 'kpis' if switching away from BR
+      tab:
+        nextCountry !== 'BR' && filters.tab === 'modelos'
+          ? 'kpis'
+          : filters.tab,
+    });
+  };
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 transition-colors dark:bg-[#0B1120] dark:text-slate-100">
       <Header
+        country={filters.country}
+        onChangeCountry={handleChangeCountry}
+        currency={filters.currency}
+        onChangeCurrency={(currency) => updateFilters({ currency })}
         activeTab={filters.tab}
         onChangeTab={(tab) => updateFilters({ tab })}
         syncStatus={syncStatus}
         onTriggerSync={handleTriggerSync}
         isDark={isDark}
         onToggleTheme={toggleTheme}
+        onOpenGuide={() => setGuideOpen(true)}
         onResetHome={() => {
-          updateFilters({ tab: 'map' });
+          updateFilters({ country: 'BR', tab: 'map', admin1Code: undefined });
           navigateToBrazil('state');
         }}
       />
 
-      <main className="mx-auto max-w-[1440px] space-y-5 px-4 py-5 sm:px-6">
-        {filters.tab === 'kpis' ? (
+      <AppWalkthroughModal
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        onNavigate={(country, tab) => {
+          updateFilters({
+            country,
+            tab: tab ?? (country === 'LATAM' ? 'map' : filters.tab),
+            admin1Code: undefined,
+          });
+        }}
+      />
+
+      <BrazilCurrencyProvider currency={filters.currency} usdBrl={usdBrl}>
+        <main className="mx-auto max-w-[1440px] space-y-5 px-4 py-5 sm:px-6">
+        {filters.country === 'LATAM' ? (
+          <LatamOverviewView
+            currency={filters.currency}
+            isDark={isDark}
+            refreshTick={refreshTick}
+            onOpenCountry={(c) => handleChangeCountry(c)}
+          />
+        ) : filters.country !== 'BR' ? (
+          filters.tab === 'kpis' || filters.tab === 'ml' || filters.tab === 'modelos' ? (
+            <LatamIntelligenceView
+              country={filters.country}
+              currency={filters.currency}
+              admin1Code={filters.admin1Code}
+              isDark={isDark}
+              refreshTick={refreshTick}
+              mode={filters.tab === 'ml' || filters.tab === 'modelos' ? 'eng' : 'user'}
+            />
+          ) : (
+            <LatamCountryView
+              country={filters.country}
+              currency={filters.currency}
+              admin1Code={filters.admin1Code}
+              isDark={isDark}
+              refreshTick={refreshTick}
+              onSelectAdmin1={(admin1Code) => updateFilters({ admin1Code })}
+            />
+          )
+        ) : filters.tab === 'kpis' ? (
           <IntelligenceTab
             filters={filters}
             meta={filtersMeta}
@@ -241,7 +322,7 @@ export function App() {
             onNavigateRegion={navigateToRegion}
             onNavigateState={navigateToState}
           />
-        ) : filters.tab === 'modelos' ? (
+        ) : filters.tab === 'modelos' || filters.tab === 'ml' ? (
           <ModelArenaTab
             filters={filters}
             meta={filtersMeta}
@@ -320,16 +401,19 @@ export function App() {
         {/* Editorial Footer with Official Provenance */}
         <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pb-6 pt-4 text-[11px] text-slate-500 dark:border-slate-800/80 dark:text-slate-400">
           <div>
-            <strong>Fontes oficiais gratuitas:</strong> Preços via{' '}
+            <strong>
+              {tx('Fontes oficiais gratuitas:', 'Fuentes oficiales gratuitas:', 'Free official data sources:')}
+            </strong>{' '}
+            {tx('Preços via', 'Precios vía', 'Prices via')}{' '}
             <a
               href="https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/serie-historica-de-precos-de-combustiveis"
               target="_blank"
               rel="noreferrer"
               className="font-semibold text-slate-700 underline decoration-slate-300 underline-offset-2 hover:text-emerald-600 dark:text-slate-300 dark:decoration-slate-600 dark:hover:text-emerald-400"
             >
-              ANP – Dados Abertos
+              {tx('ANP – Dados Abertos', 'ANP – Datos Abiertos', 'ANP – Open Data')}
             </a>{' '}
-            · Malhas via{' '}
+            · {tx('Malhas via', 'Mapas vía', 'Geometries via')}{' '}
             <a
               href="https://servicodados.ibge.gov.br/api/docs/malhas?versao=3"
               target="_blank"
@@ -338,25 +422,32 @@ export function App() {
             >
               IBGE Malhas v3
             </a>{' '}
-            · Dólar/IPCA/Selic via{' '}
+            · {tx('Dólar/IPCA/Selic via', 'Dólar/IPCA/Selic vía', 'FX/CPI/Selic via')}{' '}
             <a
               href="https://dadosabertos.bcb.gov.br/"
               target="_blank"
               rel="noreferrer"
               className="font-semibold text-slate-700 underline decoration-slate-300 underline-offset-2 hover:text-emerald-600 dark:text-slate-300 dark:decoration-slate-600 dark:hover:text-emerald-400"
             >
-              Banco Central (SGS)
+              {tx('Banco Central (SGS)', 'Banco Central (SGS)', 'Central Bank of Brazil (SGS)')}
             </a>{' '}
-            · Notícias via Agência Brasil (EBC) &amp; Google News.
+            ·{' '}
+            {tx(
+              'LATAM via CRE México, CNE Chile (Bencina en Línea), FADEEAC/INDEC AR, naftas.com.ar & geoBoundaries.',
+              'LATAM vía CRE México, CNE Chile (Bencina en Línea), FADEEAC/INDEC AR, naftas.com.ar y geoBoundaries.',
+              'LATAM via CRE Mexico, CNE Chile (Bencina en Línea), FADEEAC/INDEC AR, naftas.com.ar & geoBoundaries.'
+            )}
           </div>
           {syncStatus?.earliestCollectionDate && syncStatus?.latestCollectionDate && (
             <div className="tabular-nums">
-              Base local: {formatDateBr(syncStatus.earliestCollectionDate)} até{' '}
-              {formatDateBr(syncStatus.latestCollectionDate)}
+              {tx('Base local:', 'Base local:', 'Local DB:')}{' '}
+              {formatDateBr(syncStatus.earliestCollectionDate)}{' '}
+              {tx('até', 'hasta', 'to')} {formatDateBr(syncStatus.latestCollectionDate)}
             </div>
           )}
         </footer>
-      </main>
+        </main>
+      </BrazilCurrencyProvider>
     </div>
   );
 }

@@ -75,10 +75,10 @@ interface YahooChartResp {
   };
 }
 
-async function fetchBrentSeries(): Promise<number> {
+async function fetchYahooSeries(symbol: string, seriesKey: string, decimals = 2): Promise<number> {
   const urls = [
-    'https://query1.finance.yahoo.com/v8/finance/chart/BZ=F?range=3y&interval=1d',
-    'https://query2.finance.yahoo.com/v8/finance/chart/BZ=F?range=2y&interval=1d',
+    `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=3y&interval=1d`,
+    `https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=2y&interval=1d`,
   ];
 
   let parsed: YahooChartResp | null = null;
@@ -88,7 +88,7 @@ async function fetchBrentSeries(): Promise<number> {
     try {
       const res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(15000) });
       if (!res.ok) {
-        lastErr = new Error(`Yahoo Brent HTTP ${res.status}`);
+        lastErr = new Error(`Yahoo ${symbol} HTTP ${res.status}`);
         continue;
       }
       parsed = (await res.json()) as YahooChartResp;
@@ -103,7 +103,7 @@ async function fetchBrentSeries(): Promise<number> {
   const closes = result?.indicators?.quote?.[0]?.close ?? [];
 
   if (timestamps.length === 0) {
-    throw lastErr instanceof Error ? lastErr : new Error('Não foi possível obter série do Petróleo Brent');
+    throw lastErr instanceof Error ? lastErr : new Error(`Não foi possível obter série ${symbol}`);
   }
 
   const stmt = db.prepare(
@@ -111,6 +111,7 @@ async function fetchBrentSeries(): Promise<number> {
      ON CONFLICT(series, data) DO UPDATE SET valor = excluded.valor`
   );
 
+  const mult = 10 ** decimals;
   let count = 0;
   db.exec('BEGIN');
   try {
@@ -122,7 +123,7 @@ async function fetchBrentSeries(): Promise<number> {
       }
       const d = new Date(ts * 1000);
       const iso = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
-      stmt.run('BRENT_USD', iso, Math.round(close * 100) / 100);
+      stmt.run(seriesKey, iso, Math.round(close * mult) / mult);
       count++;
     }
     db.exec('COMMIT');
@@ -139,6 +140,9 @@ export interface MacroSyncResult {
   ipcaCount: number;
   selicCount: number;
   brentCount: number;
+  mxnCount: number;
+  clpCount: number;
+  arsCount: number;
   errors: string[];
   syncedAt: string;
 }
@@ -149,12 +153,18 @@ export async function syncMacroIndicators(): Promise<MacroSyncResult> {
   let ipcaCount = 0;
   let selicCount = 0;
   let brentCount = 0;
+  let mxnCount = 0;
+  let clpCount = 0;
+  let arsCount = 0;
 
   const jobs = await Promise.allSettled([
     fetchBcbSeries(1, 'USD_BRL', 30),
     fetchBcbSeries(433, 'IPCA_MOM', 30),
     fetchBcbSeries(432, 'SELIC', 30),
-    fetchBrentSeries(),
+    fetchYahooSeries('BZ=F', 'BRENT_USD', 2),
+    fetchYahooSeries('MXN=X', 'USD_MXN', 4),
+    fetchYahooSeries('CLP=X', 'USD_CLP', 2),
+    fetchYahooSeries('ARS=X', 'USD_ARS', 2),
   ]);
 
   if (jobs[0].status === 'fulfilled') usdCount = jobs[0].value;
@@ -169,23 +179,83 @@ export async function syncMacroIndicators(): Promise<MacroSyncResult> {
   if (jobs[3].status === 'fulfilled') brentCount = jobs[3].value;
   else errors.push(`Brent: ${jobs[3].reason}`);
 
+  if (jobs[4].status === 'fulfilled') mxnCount = jobs[4].value;
+  else errors.push(`USD/MXN: ${jobs[4].reason}`);
+
+  if (jobs[5].status === 'fulfilled') clpCount = jobs[5].value;
+  else errors.push(`USD/CLP: ${jobs[5].reason}`);
+
+  if (jobs[6].status === 'fulfilled') arsCount = jobs[6].value;
+  else errors.push(`USD/ARS: ${jobs[6].reason}`);
+
   const syncedAt = new Date().toISOString();
   setMeta('last_macro_sync_at', syncedAt);
 
   console.log(
-    `[MACRO] Sincronizado: USD=${usdCount}, Brent=${brentCount}, IPCA=${ipcaCount}, SELIC=${selicCount}` +
+    `[MACRO] Sincronizado: BRL=${usdCount}, Brent=${brentCount}, MXN=${mxnCount}, CLP=${clpCount}, ARS=${arsCount}, IPCA=${ipcaCount}` +
       (errors.length ? ` | avisos: ${errors.join('; ')}` : '')
   );
 
-  return { usdCount, ipcaCount, selicCount, brentCount, errors, syncedAt };
+  return { usdCount, ipcaCount, selicCount, brentCount, mxnCount, clpCount, arsCount, errors, syncedAt };
 }
 
 export function shouldSyncMacro(): boolean {
   const row = db.prepare('SELECT COUNT(*) AS cnt FROM macro_indicators').get() as { cnt: number };
   if (Number(row.cnt) < 100) return true;
+  const mxnRow = db.prepare("SELECT COUNT(*) AS cnt FROM macro_indicators WHERE series = 'USD_MXN'").get() as { cnt: number };
+  if (Number(mxnRow.cnt) < 50) return true;
   const last = getMeta('last_macro_sync_at');
   if (!last) return true;
   return Date.now() - new Date(last).getTime() > 12 * 60 * 60 * 1000;
+}
+
+export function getLatamFxSnapshot() {
+  const latestOf = (series: string, fallback: number) => {
+    const rows = db
+      .prepare('SELECT data, valor FROM macro_indicators WHERE series = ? ORDER BY data DESC LIMIT 30')
+      .all(series) as { data: string; valor: number }[];
+    if (rows.length === 0) {
+      return {
+        date: null as string | null,
+        value: fallback,
+        change30dPct: null as number | null,
+        prev30dValue: null as number | null,
+        prev30dDate: null as string | null,
+      };
+    }
+    const latest = rows[0];
+    const prev = rows[Math.min(rows.length - 1, 20)];
+    const change30dPct =
+      prev && prev.valor !== 0 ? Math.round(((latest.valor - prev.valor) / prev.valor) * 10000) / 100 : null;
+    return {
+      date: latest.data,
+      value: latest.valor,
+      change30dPct,
+      prev30dValue: prev ? prev.valor : null,
+      prev30dDate: prev ? prev.data : null,
+    };
+  };
+
+  const brl = latestOf('USD_BRL', 5.5);
+  const mxn = latestOf('USD_MXN', 19.5);
+  const clp = latestOf('USD_CLP', 950);
+  const ars = latestOf('USD_ARS', 1100);
+  const brent = latestOf('BRENT_USD', 75);
+
+  return {
+    USD_BRL: brl,
+    USD_MXN: mxn,
+    USD_CLP: clp,
+    USD_ARS: ars,
+    BRENT_USD: brent,
+    // Convenience multipliers: localPrice * toUsd = USD; localPrice * toBrl = BRL
+    rates: {
+      BR: { currency: 'BRL', symbol: 'R$', perUsd: brl.value, toUsd: 1 / brl.value, toBrl: 1 },
+      MX: { currency: 'MXN', symbol: 'MX$', perUsd: mxn.value, toUsd: 1 / mxn.value, toBrl: brl.value / mxn.value },
+      CL: { currency: 'CLP', symbol: 'CLP$', perUsd: clp.value, toUsd: 1 / clp.value, toBrl: brl.value / clp.value },
+      AR: { currency: 'ARS', symbol: 'ARS$', perUsd: ars.value, toUsd: 1 / ars.value, toBrl: brl.value / ars.value },
+    },
+  };
 }
 
 export function getLatestMacroSnapshot() {
@@ -201,6 +271,8 @@ export function getLatestMacroSnapshot() {
       date: latest.data,
       value: latest.valor,
       change30dPct: changePct,
+      prev30dValue: prev ? prev.valor : null,
+      prev30dDate: prev ? prev.data : null,
     };
   };
 

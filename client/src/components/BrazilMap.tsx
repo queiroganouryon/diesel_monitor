@@ -25,11 +25,11 @@ import type {
 import { fetchIbgeMesh } from '../lib/api';
 import {
   formatNumber,
-  formatPrice,
   formatVariation,
   getHeatColor,
   getHeatGradientCss,
 } from '../lib/format';
+import { useBrazilCurrency } from '../context/CurrencyContext';
 
 interface BrazilMapProps {
   filters: ActiveFilters;
@@ -90,6 +90,7 @@ export function BrazilMap({
   onNavigateState,
   onNavigateMunicipality,
 }: BrazilMapProps) {
+  const { fmt, unitLabel } = useBrazilCurrency();
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const zoomBehaviorRef = useRef<ZoomBehavior<SVGSVGElement, unknown> | null>(null);
@@ -602,7 +603,7 @@ export function BrazilMap({
                         stroke={isDark ? 'rgba(15,23,42,0.88)' : 'rgba(255,255,255,0.95)'}
                         strokeWidth={3.4 * strokeScale}
                       >
-                        {formatPrice(datum.avgPrice)}
+                        {fmt(datum.avgPrice)}
                       </text>
                     )}
                   </g>
@@ -694,7 +695,7 @@ export function BrazilMap({
                     Preço médio
                   </span>
                   <span className="font-mono-num text-lg font-bold text-slate-900 dark:text-white">
-                    {formatPrice(tooltip.datum.avgPrice)}
+                    {fmt(tooltip.datum.avgPrice)}
                     <span className="text-[11px] font-normal text-slate-400">/L</span>
                   </span>
                 </div>
@@ -704,14 +705,14 @@ export function BrazilMap({
                   <div>
                     <span className="text-slate-400">Mín </span>
                     <strong className="font-mono-num font-semibold text-emerald-700 dark:text-emerald-400">
-                      {formatPrice(tooltip.datum.minPrice)}
+                      {fmt(tooltip.datum.minPrice)}
                     </strong>
                   </div>
                   <div className="h-3 w-px bg-slate-200 dark:bg-slate-700" />
                   <div>
                     <span className="text-slate-400">Máx </span>
                     <strong className="font-mono-num font-semibold text-rose-700 dark:text-rose-400">
-                      {formatPrice(tooltip.datum.maxPrice)}
+                      {fmt(tooltip.datum.maxPrice)}
                     </strong>
                   </div>
                 </div>
@@ -746,7 +747,7 @@ export function BrazilMap({
                         Média {mapData.stateReference.nome}
                       </span>
                       <span className="font-mono-num text-sm font-bold text-slate-900 dark:text-white">
-                        {formatPrice(mapData.stateReference.avgPrice)}/L
+                        {fmt(mapData.stateReference.avgPrice)}/L
                       </span>
                     </div>
                   </div>
@@ -762,24 +763,24 @@ export function BrazilMap({
         {domain ? (
           <div className="flex flex-1 flex-wrap items-center gap-3">
             <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-              Escala (R$/L)
+              Escala ({unitLabel})
             </span>
             <div className="flex items-center gap-2">
               <span className="font-mono-num text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                {formatPrice(domain.min)}
+                {fmt(domain.min)}
               </span>
               <div
                 className="h-2.5 w-36 rounded-full ring-1 ring-black/5 sm:w-48 dark:ring-white/10"
                 style={{ background: getHeatGradientCss(isDark) }}
               />
               <span className="font-mono-num text-[11px] font-semibold text-rose-700 dark:text-rose-400">
-                {formatPrice(domain.max)}
+                {fmt(domain.max)}
               </span>
             </div>
             <span className="hidden text-[11px] text-slate-400 sm:inline dark:text-slate-500">
               Média do mapa:{' '}
               <strong className="font-mono-num text-slate-700 dark:text-slate-200">
-                {formatPrice(domain.avg)}
+                {fmt(domain.avg)}
               </strong>
             </span>
           </div>

@@ -11,7 +11,9 @@ import {
 } from 'recharts';
 import { TrendingUp } from 'lucide-react';
 import type { TimeSeriesResponse } from '../types';
-import { formatNumber, formatPrice } from '../lib/format';
+import { formatNumber } from '../lib/format';
+import { useBrazilCurrency } from '../context/CurrencyContext';
+import { useI18n } from '../context/I18nContext';
 
 interface PriceTrendChartProps {
   data: TimeSeriesResponse | null;
@@ -30,8 +32,11 @@ export function PriceTrendChart({
   isDark,
   productLabel,
 }: PriceTrendChartProps) {
+  const { fmt, fmtAxis } = useBrazilCurrency();
+  const { tx } = useI18n();
   const points = data?.points ?? [];
   const isBrazilScope = !data || data.scope.level === 'brazil';
+  const brAvgLabel = tx('Média Brasil', 'Promedio Brasil', 'Brazil Avg');
 
   const yDomain = useMemo<[number, number]>(() => {
     const vals: number[] = [];
@@ -64,12 +69,20 @@ export function PriceTrendChart({
           </div>
           <div>
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-              Evolução Histórica (24 Meses) · {productLabel}
+              {tx('Evolução Histórica (24 Meses)', 'Evolución Histórica (24 Meses)', 'Historical Evolution (24 Months)')} · {productLabel}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {isBrazilScope
-                ? 'Trajetória oficial do preço médio nacional segundo a ANP'
-                : `Comparativo entre ${data?.scope.name} e a Média Brasil`}
+                ? tx(
+                    'Trajetória oficial do preço médio nacional segundo a ANP',
+                    'Trayectoria oficial del precio promedio nacional según la ANP',
+                    'Official national average price trajectory (ANP)'
+                  )
+                : tx(
+                    `Comparativo entre ${data?.scope.name} e a Média Brasil`,
+                    `Comparativo entre ${data?.scope.name} y el Promedio Brasil`,
+                    `Comparison between ${data?.scope.name} and Brazil Average`
+                  )}
             </p>
           </div>
         </div>
@@ -79,12 +92,12 @@ export function PriceTrendChart({
           <div className="flex items-center gap-3 text-[11px] font-medium">
             <span className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-200">
               <span className="h-2.5 w-2.5 rounded-full bg-emerald-600 dark:bg-emerald-400" />
-              {isBrazilScope ? 'Média Brasil' : data?.scope.name}
+              {isBrazilScope ? brAvgLabel : data?.scope.name}
             </span>
             {!isBrazilScope && (
               <span className="inline-flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
                 <span className="inline-block h-0.5 w-4 border-t-2 border-dashed border-slate-400" />
-                Média Brasil
+                {brAvgLabel}
               </span>
             )}
           </div>
@@ -100,7 +113,7 @@ export function PriceTrendChart({
                   : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
               }`}
             >
-              Semanal
+              {tx('Semanal', 'Semanal', 'Weekly')}
             </button>
             <button
               type="button"
@@ -111,7 +124,7 @@ export function PriceTrendChart({
                   : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
               }`}
             >
-              Mensal
+              {tx('Mensal', 'Mensual', 'Monthly')}
             </button>
           </div>
         </div>
@@ -123,7 +136,11 @@ export function PriceTrendChart({
           <div className="h-full w-full animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800/60" />
         ) : points.length === 0 ? (
           <div className="flex h-full items-center justify-center text-xs text-slate-500 dark:text-slate-400">
-            Sem histórico disponível para esta combinação de filtros.
+            {tx(
+              'Sem histórico disponível para esta combinação de filtros.',
+              'Sin historial disponible para esta combinación de filtros.',
+              'No history available for this filter combination.'
+            )}
           </div>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
@@ -148,8 +165,8 @@ export function PriceTrendChart({
                 tick={{ fill: tickFill, fontSize: 11 }}
                 tickLine={false}
                 axisLine={false}
-                width={62}
-                tickFormatter={(v: number) => `R$ ${v.toFixed(2).replace('.', ',')}`}
+                width={66}
+                tickFormatter={(v: number) => fmtAxis(v)}
               />
 
               <Tooltip
@@ -164,17 +181,19 @@ export function PriceTrendChart({
                   return (
                     <div className="rounded-xl border border-slate-200 bg-white/95 p-3 text-xs shadow-lg backdrop-blur-md dark:border-slate-700 dark:bg-slate-900/95">
                       <div className="font-bold text-slate-900 dark:text-white">
-                        {granularity === 'week' ? `Semana de ${label}` : label}
+                        {granularity === 'week'
+                          ? `${tx('Semana de', 'Semana del', 'Week of')} ${label}`
+                          : label}
                       </div>
 
                       <div className="mt-2 space-y-1.5">
                         <div className="flex items-center justify-between gap-4">
                           <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
                             <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                            {isBrazilScope ? 'Média Brasil' : data?.scope.name}
+                            {isBrazilScope ? brAvgLabel : data?.scope.name}
                           </span>
                           <strong className="font-mono-num text-slate-900 dark:text-white">
-                            {pt.scopeAvg !== null ? `${formatPrice(pt.scopeAvg)}/L` : 'Sem coleta'}
+                            {pt.scopeAvg !== null ? `${fmt(pt.scopeAvg)}/L` : tx('Sem coleta', 'Sin datos', 'No data')}
                           </strong>
                         </div>
 
@@ -182,17 +201,19 @@ export function PriceTrendChart({
                           <div className="flex items-center justify-between gap-4">
                             <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
                               <span className="h-2 w-2 rounded-full bg-slate-400" />
-                              Média Brasil
+                              {brAvgLabel}
                             </span>
                             <strong className="font-mono-num text-slate-700 dark:text-slate-200">
-                              {formatPrice(pt.brazilAvg)}/L
+                              {fmt(pt.brazilAvg)}/L
                             </strong>
                           </div>
                         )}
 
                         {diff !== null && (
                           <div className="flex items-center justify-between gap-4 border-t border-slate-100 pt-1.5 text-[11px] dark:border-slate-800">
-                            <span className="text-slate-500 dark:text-slate-400">Diferença vs. Brasil</span>
+                            <span className="text-slate-500 dark:text-slate-400">
+                              {tx('Diferença vs. Brasil', 'Diferencia vs. Brasil', 'Spread vs. Brazil')}
+                            </span>
                             <span
                               className={`font-mono-num font-semibold ${
                                 diff > 0.005
@@ -203,15 +224,19 @@ export function PriceTrendChart({
                               }`}
                             >
                               {diff >= 0 ? '+' : '-'}
-                              {formatPrice(Math.abs(diff))}
+                              {fmt(Math.abs(diff))}
                             </span>
                           </div>
                         )}
 
                         {pt.stationCount > 0 && (
                           <div className="flex items-center justify-between gap-4 text-[11px] text-slate-400">
-                            <span>Faixa: {formatPrice(pt.minPrice)} – {formatPrice(pt.maxPrice)}</span>
-                            <span>{formatNumber(pt.stationCount)} coletas</span>
+                            <span>
+                              {tx('Faixa:', 'Rango:', 'Range:')} {fmt(pt.minPrice)} – {fmt(pt.maxPrice)}
+                            </span>
+                            <span>
+                              {formatNumber(pt.stationCount)} {tx('coletas', 'muestras', 'samples')}
+                            </span>
                           </div>
                         )}
                       </div>
@@ -223,7 +248,7 @@ export function PriceTrendChart({
               <Area
                 type="monotone"
                 dataKey="scopeAvg"
-                name={isBrazilScope ? 'Média Brasil' : data?.scope.name ?? 'Recorte'}
+                name={isBrazilScope ? brAvgLabel : data?.scope.name ?? tx('Recorte', 'Recorte', 'Scope')}
                 stroke={primaryColor}
                 strokeWidth={2.5}
                 fill="url(#scopeAreaGrad)"
@@ -236,7 +261,7 @@ export function PriceTrendChart({
                 <Line
                   type="monotone"
                   dataKey="brazilAvg"
-                  name="Média Brasil"
+                  name={brAvgLabel}
                   stroke={brRefColor}
                   strokeWidth={2}
                   strokeDasharray="5 4"

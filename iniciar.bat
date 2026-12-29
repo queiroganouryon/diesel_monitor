@@ -1,6 +1,7 @@
 @echo off
 chcp 65001 >nul
 setlocal
+set NODE_USE_SYSTEM_CA=1
 title Monitor Diesel Brasil (ANP + IBGE)
 cd /d "%~dp0"
 

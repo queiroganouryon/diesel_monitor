@@ -11,6 +11,8 @@ import {
 import type { ActiveFilters, StationsResponse, SummaryResponse } from '../types';
 import { api } from '../lib/api';
 import { formatDateBr, formatNumber, formatPrice } from '../lib/format';
+import { useBrazilCurrency } from '../context/CurrencyContext';
+import { useI18n } from '../context/I18nContext';
 
 interface StationsTableProps {
   filters: ActiveFilters;
@@ -27,6 +29,8 @@ export function StationsTable({
   refreshTick,
   onViewStateStations,
 }: StationsTableProps) {
+  const { fmt, unitLabel, isUsd } = useBrazilCurrency();
+  const { tx } = useI18n();
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [sortBy, setSortBy] = useState<'price_asc' | 'price_desc' | 'date_desc' | 'name_asc'>('price_asc');
@@ -102,16 +106,27 @@ export function StationsTable({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                Postos Pesquisados pela ANP · {scopeName}
+                {tx('Postos Pesquisados pela ANP', 'Estaciones Relevadas por la ANP', 'ANP Surveyed Stations')} · {scopeName}
               </h2>
               <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 tabular-nums dark:bg-slate-800 dark:text-slate-300">
-                {formatNumber(total)} {total === 1 ? 'coleta' : 'coletas'}
+                {formatNumber(total)}{' '}
+                {total === 1
+                  ? tx('coleta', 'muestra', 'sample')
+                  : tx('coletas', 'muestras', 'samples')}
               </span>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {isMunicipality
-                ? 'Microdados oficiais por posto revendedor no município selecionado'
-                : 'Clique em um município no mapa ou ranking para filtrar os postos locais'}
+                ? tx(
+                    'Microdados oficiais por posto revendedor no município selecionado',
+                    'Microdatos oficiales por estación de servicio en el municipio seleccionado',
+                    'Official retail station microdata for the selected municipality'
+                  )
+                : tx(
+                    'Clique em um município no mapa ou ranking para filtrar os postos locais',
+                    'Haz clic en un municipio en el mapa o ranking para filtrar las estaciones locales',
+                    'Click any city on the map or ranking to filter local stations'
+                  )}
             </p>
           </div>
         </div>
@@ -124,7 +139,11 @@ export function StationsTable({
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Filtrar revenda, bairro ou bandeira..."
+              placeholder={tx(
+                'Filtrar revenda, bairro ou bandeira...',
+                'Filtrar estación, barrio o bandera...',
+                'Filter station, district or brand...'
+              )}
               className="h-8 w-full rounded-lg border border-slate-200 bg-slate-50/70 pl-8 pr-3 text-xs text-slate-800 placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100 dark:placeholder:text-slate-500"
             />
           </div>
@@ -133,15 +152,15 @@ export function StationsTable({
           <div className="relative flex items-center">
             <SlidersHorizontal className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-400" />
             <select
-              aria-label="Ordenar postos"
+              aria-label={tx('Ordenar postos', 'Ordenar estaciones', 'Sort stations')}
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
               className="h-8 rounded-lg border border-slate-200 bg-slate-50/70 pl-8 pr-6 text-xs font-medium text-slate-700 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200"
             >
-              <option value="price_asc">Menor preço</option>
-              <option value="price_desc">Maior preço</option>
-              <option value="date_desc">Coleta mais recente</option>
-              <option value="name_asc">Nome (A–Z)</option>
+              <option value="price_asc">{tx('Menor preço', 'Menor precio', 'Lowest price')}</option>
+              <option value="price_desc">{tx('Maior preço', 'Mayor precio', 'Highest price')}</option>
+              <option value="date_desc">{tx('Coleta mais recente', 'Muestra más reciente', 'Latest survey')}</option>
+              <option value="name_asc">{tx('Nome (A–Z)', 'Nombre (A–Z)', 'Name (A–Z)')}</option>
             </select>
           </div>
         </div>
@@ -155,20 +174,28 @@ export function StationsTable({
           </div>
           <div className="max-w-md space-y-1">
             <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">
-              Sem coleta direta da ANP em {scopeName} neste período
+              {tx(
+                `Sem coleta direta da ANP em ${scopeName} neste período`,
+                `Sin relevamiento directo de la ANP en ${scopeName} en este período`,
+                `No direct ANP survey in ${scopeName} for this period`
+              )}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              A pesquisa semanal da ANP cobre uma amostra selecionada de municípios brasileiros.
+              {tx(
+                'A pesquisa semanal da ANP cobre uma amostra selecionada de municípios brasileiros.',
+                'La encuesta semanal de la ANP cubre una muestra seleccionada de municipios brasileños.',
+                'ANP weekly surveys cover a selected sample of Brazilian municipalities.'
+              )}
               {summary?.stateReference && summary.stateReference.avgPrice !== null && (
                 <>
                   {' '}
-                  A média oficial de referência para{' '}
+                  {tx('A média oficial de referência para', 'El promedio oficial de referencia para', 'The official benchmark for')}{' '}
                   <strong className="text-slate-700 dark:text-slate-200">
                     {summary.stateReference.stateName}
                   </strong>{' '}
-                  neste período é{' '}
+                  {tx('neste período é', 'en este período es', 'in this period is')}{' '}
                   <strong className="font-mono-num text-slate-900 dark:text-white">
-                    {formatPrice(summary.stateReference.avgPrice)}/L
+                    {fmt(summary.stateReference.avgPrice)}/L
                   </strong>
                   .
                 </>
@@ -184,7 +211,11 @@ export function StationsTable({
               className="mt-1 inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              Ver postos pesquisados em {summary.scope.state.nome}
+              {tx(
+                `Ver postos pesquisados em ${summary.scope.state.nome}`,
+                `Ver estaciones relevadas en ${summary.scope.state.nome}`,
+                `View surveyed stations in ${summary.scope.state.nome}`
+              )}
             </button>
           )}
         </div>
@@ -195,12 +226,18 @@ export function StationsTable({
             <table className="w-full min-w-[720px] border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200/80 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-400">
-                  <th className="px-4 py-2.5 sm:px-5">Posto Revendedor &amp; Endereço</th>
-                  {!isMunicipality && <th className="px-3 py-2.5">Município</th>}
-                  <th className="px-3 py-2.5">Bandeira</th>
-                  <th className="px-3 py-2.5">Produto</th>
-                  <th className="px-3 py-2.5">Data da Coleta</th>
-                  <th className="px-4 py-2.5 text-right sm:px-5">Preço (R$/L)</th>
+                  <th className="px-4 py-2.5 sm:px-5">
+                    {tx('Posto Revendedor & Endereço', 'Estación y Dirección', 'Retail Station & Address')}
+                  </th>
+                  {!isMunicipality && (
+                    <th className="px-3 py-2.5">{tx('Município', 'Municipio', 'City')}</th>
+                  )}
+                  <th className="px-3 py-2.5">{tx('Bandeira', 'Bandera', 'Brand')}</th>
+                  <th className="px-3 py-2.5">{tx('Produto', 'Producto', 'Product')}</th>
+                  <th className="px-3 py-2.5">{tx('Data da Coleta', 'Fecha', 'Survey Date')}</th>
+                  <th className="px-4 py-2.5 text-right sm:px-5">
+                    {tx('Preço', 'Precio', 'Price')} ({unitLabel})
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
@@ -254,9 +291,14 @@ export function StationsTable({
                         {formatDateBr(st.dataColeta)}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-right sm:px-5">
-                        <span className="font-mono-num text-sm font-bold text-slate-900 dark:text-white">
-                          {formatPrice(st.valorVenda)}
-                        </span>
+                        <div className="font-mono-num text-sm font-bold text-slate-900 dark:text-white">
+                          {fmt(st.valorVenda)}
+                        </div>
+                        {isUsd && (
+                          <div className="font-mono-num text-[10px] text-slate-400">
+                            {formatPrice(st.valorVenda)}
+                          </div>
+                        )}
                       </td>
                     </tr>
                   ))
@@ -266,7 +308,11 @@ export function StationsTable({
                       colSpan={isMunicipality ? 5 : 6}
                       className="px-5 py-10 text-center text-xs text-slate-500 dark:text-slate-400"
                     >
-                      Nenhum posto encontrado para os filtros aplicados.
+                      {tx(
+                        'Nenhum posto encontrado para os filtros aplicados.',
+                        'No se encontraron estaciones para los filtros aplicados.',
+                        'No stations found for the applied filters.'
+                      )}
                     </td>
                   </tr>
                 )}
@@ -278,8 +324,11 @@ export function StationsTable({
           {total > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 bg-slate-50/60 px-4 py-2.5 text-xs text-slate-500 sm:px-5 dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-400">
               <span className="tabular-nums">
-                Exibindo <strong className="text-slate-800 dark:text-slate-200">{startRow}–{endRow}</strong> de{' '}
-                <strong className="text-slate-800 dark:text-slate-200">{formatNumber(total)}</strong> coletas
+                {tx('Exibindo', 'Mostrando', 'Showing')}{' '}
+                <strong className="text-slate-800 dark:text-slate-200">{startRow}–{endRow}</strong>{' '}
+                {tx('de', 'de', 'of')}{' '}
+                <strong className="text-slate-800 dark:text-slate-200">{formatNumber(total)}</strong>{' '}
+                {tx('coletas', 'muestras', 'samples')}
               </span>
               <div className="flex items-center gap-1.5">
                 <button
@@ -289,7 +338,7 @@ export function StationsTable({
                   className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" />
-                  Anterior
+                  {tx('Anterior', 'Anterior', 'Previous')}
                 </button>
                 <span className="px-2 font-medium tabular-nums">
                   {page + 1} / {totalPages}
@@ -300,7 +349,7 @@ export function StationsTable({
                   onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
                   className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                 >
-                  Próxima
+                  {tx('Próxima', 'Siguiente', 'Next')}
                   <ChevronRight className="h-3.5 w-3.5" />
                 </button>
               </div>

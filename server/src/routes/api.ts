@@ -15,6 +15,7 @@ import { getSyncStatus, triggerAnpSync } from '../services/anpSync.js';
 import { getForecastAnalysis } from '../services/forecast.js';
 import { getIbgeMesh } from '../services/ibge.js';
 import { syncMacroIndicators } from '../services/macroSync.js';
+import { getCountryMarketProfile } from '../services/marketProfiles.js';
 import { getModelArenaBenchmark } from '../services/modelArena.js';
 import {
   createCustomEvent,
@@ -25,6 +26,7 @@ import {
   type NewsSentiment,
 } from '../services/newsIntel.js';
 import { getRelationalAnalysis } from '../services/relations.js';
+import { getPassThroughAnalysis } from '../services/passThrough.js';
 
 interface RawQuery {
   product?: string;
@@ -52,6 +54,7 @@ interface RawQuery {
   windowWeeks?: string;
   driver?: string;
   sentiment?: string;
+  country?: string;
 }
 
 function parseOptionalFloat(v?: string): number | undefined {
@@ -205,7 +208,7 @@ export async function registerApiRoutes(app: FastifyInstance): Promise<void> {
     const horizon = horizonRaw === 4 || horizonRaw === 12 ? horizonRaw : 8;
     const applyEventsPulse =
       req.query.applyEventsPulse === '1' || req.query.applyEventsPulse === 'true';
-    return getForecastAnalysis({
+    const forecastRes = getForecastAnalysis({
       product: filters.product,
       regionId: filters.regionId,
       stateId: filters.stateId,
@@ -215,6 +218,10 @@ export async function registerApiRoutes(app: FastifyInstance): Promise<void> {
       shockPct: parseOptionalFloat(req.query.shockPct),
       applyEventsPulse,
     });
+    return {
+      ...forecastRes,
+      marketProfile: getCountryMarketProfile('BR'),
+    };
   });
 
   app.get('/api/intelligence/models-arena', async (req: FastifyRequest<{ Querystring: RawQuery }>) => {
@@ -240,9 +247,24 @@ export async function registerApiRoutes(app: FastifyInstance): Promise<void> {
     });
   });
 
+  app.get('/api/intelligence/pass-through', async (req: FastifyRequest<{ Querystring: RawQuery }>) => {
+    const filters = parseFilters(req.query);
+    const wRaw = parseOptionalInt(req.query.windowWeeks);
+    const windowWeeks = wRaw === 52 ? 52 : 104;
+    return getPassThroughAnalysis({
+      product: filters.product,
+      regionId: filters.regionId,
+      stateId: filters.stateId,
+      windowWeeks,
+    });
+  });
+
   app.get('/api/intelligence/news', async (req: FastifyRequest<{ Querystring: RawQuery }>) => {
     const filters = parseFilters(req.query);
+    const cRaw = (req.query.country ?? 'BR').toUpperCase();
+    const country = cRaw === 'MX' || cRaw === 'CL' || cRaw === 'AR' ? cRaw : 'BR';
     return getNewsIntelligence({
+      country,
       driver: req.query.driver || 'ALL',
       sentiment: req.query.sentiment || 'ALL',
       limit: parseOptionalInt(req.query.limit) ?? 40,
@@ -267,6 +289,7 @@ export async function registerApiRoutes(app: FastifyInstance): Promise<void> {
           notes?: string;
           impactPct?: number | null;
           url?: string | null;
+          country?: 'BR' | 'MX' | 'CL' | 'AR';
         };
       }>,
       reply
@@ -276,6 +299,8 @@ export async function registerApiRoutes(app: FastifyInstance): Promise<void> {
         reply.code(400);
         return { error: 'O título do evento é obrigatório' };
       }
+      const cRaw = (body.country ?? 'BR').toUpperCase();
+      const country = cRaw === 'MX' || cRaw === 'CL' || cRaw === 'AR' ? cRaw : 'BR';
       const created = createCustomEvent({
         eventDate: body.eventDate || new Date().toISOString().slice(0, 10),
         title: body.title,
@@ -284,6 +309,7 @@ export async function registerApiRoutes(app: FastifyInstance): Promise<void> {
         notes: body.notes,
         impactPct: body.impactPct ?? null,
         url: body.url ?? null,
+        country,
       });
       reply.code(201);
       return created;

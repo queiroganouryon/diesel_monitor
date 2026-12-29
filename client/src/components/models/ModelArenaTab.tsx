@@ -33,7 +33,9 @@ import type {
   ProductFilter,
 } from '../../types';
 import { api } from '../../lib/api';
-import { formatDateBr, formatPrice, formatProductLabel, formatVariation } from '../../lib/format';
+import { formatDateBr, formatProductLabel, formatVariation } from '../../lib/format';
+import { useBrazilCurrency } from '../../context/CurrencyContext';
+import { useI18n } from '../../context/I18nContext';
 
 interface ModelArenaTabProps {
   filters: ActiveFilters;
@@ -70,6 +72,8 @@ export function ModelArenaTab({
   onNavigateRegion,
   onNavigateState,
 }: ModelArenaTabProps) {
+  const { fmt, fmtAxis, fmtSubunitDelta, unitLabel, isUsd, convert } = useBrazilCurrency();
+  const { tx } = useI18n();
   const [horizon, setHorizon] = useState<4 | 8 | 12>(8);
   const [data, setData] = useState<ModelArenaResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -216,7 +220,11 @@ export function ModelArenaTab({
 
         <div className="inline-flex items-center gap-1.5 rounded-xl border border-violet-200/80 bg-violet-50/70 px-3 py-1.5 text-[11px] font-semibold text-violet-800 dark:border-violet-500/25 dark:bg-violet-500/10 dark:text-violet-300">
           <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-          Ambiente isolado · não altera o modelo ativo na aba KPIs &amp; Previsão
+          {tx(
+            'Ambiente isolado · não altera o modelo ativo na aba KPIs & Previsão',
+            'Entorno aislado · no altera el modelo activo en KPIs y Pronóstico',
+            'Isolated sandbox · does not alter the active model in KPIs & Forecast'
+          )}
         </div>
       </section>
 
@@ -230,7 +238,11 @@ export function ModelArenaTab({
               </div>
               <div>
                 <div className="font-bold uppercase tracking-wide text-emerald-800 dark:text-emerald-300">
-                  Veredito da Bateria ({models.length} Modelos · {data.backtestWeeks} semanas walk-forward)
+                  {tx(
+                    `Veredito da Bateria (${models.length} Modelos · ${data.backtestWeeks} semanas walk-forward)`,
+                    `Veredicto del Laboratorio (${models.length} Modelos · ${data.backtestWeeks} semanas walk-forward)`,
+                    `Benchmark Verdict (${models.length} Models · ${data.backtestWeeks} walk-forward weeks)`
+                  )}
                 </div>
                 <p className="mt-0.5 leading-relaxed">{data.verdict}</p>
               </div>
@@ -241,7 +253,7 @@ export function ModelArenaTab({
             {/* Card 1: Modelo em uso (Atual) */}
             <div className="rounded-2xl border border-emerald-200/90 bg-white p-4 shadow-2xs dark:border-emerald-500/30 dark:bg-[#111827]">
               <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
-                <span>Modelo Atual (Aba KPIs)</span>
+                <span>{tx('Modelo Atual (Aba KPIs)', 'Modelo Actual (KPIs)', 'Active Model (KPIs Tab)')}</span>
                 <Sparkles className="h-3.5 w-3.5" />
               </div>
               <div className="mt-1.5 text-sm font-bold text-slate-900 dark:text-white">
@@ -256,7 +268,7 @@ export function ModelArenaTab({
                 </span>
               </div>
               <p className="mt-1 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
-                RMSE {formatPrice(currentModel?.metrics.rmse, 3)} · Skill{' '}
+                RMSE {fmt(currentModel?.metrics.rmse, 3)} · Skill{' '}
                 <strong>{formatVariation(currentModel?.metrics.skillVsNaivePct)}</strong> vs. Naive
               </p>
             </div>
@@ -271,7 +283,7 @@ export function ModelArenaTab({
                 {bestRmseModel?.shortName}
               </div>
               <div className="mt-2 font-mono-num text-lg font-bold text-sky-700 dark:text-sky-400">
-                {formatPrice(bestRmseModel?.metrics.rmse, 3)}/L
+                {fmt(bestRmseModel?.metrics.rmse, 3)}/L
               </div>
               <p className="mt-1 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
                 MAPE {bestRmseModel?.metrics.mape.toFixed(2).replace('.', ',')}% · Ganho{' '}
@@ -304,18 +316,18 @@ export function ModelArenaTab({
               </div>
               <div className="mt-1.5 flex items-baseline gap-1.5">
                 <span className="font-mono-num text-xl font-bold text-slate-900 dark:text-white">
-                  {formatPrice(data.consensus?.medianEndPrice)}
+                  {fmt(data.consensus?.medianEndPrice)}
                 </span>
                 <span className="text-[11px] text-slate-400">mediana</span>
               </div>
               <p className="mt-2 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
                 Faixa entre modelos:{' '}
                 <strong className="text-slate-700 dark:text-slate-200">
-                  {formatPrice(data.consensus?.minEndPrice)} – {formatPrice(data.consensus?.maxEndPrice)}
+                  {fmt(data.consensus?.minEndPrice)} – {fmt(data.consensus?.maxEndPrice)}
                 </strong>
               </p>
               <p className="mt-0.5 text-[10px] text-slate-400 tabular-nums">
-                Dispersão: {formatPrice(data.consensus?.spreadAbs)} · Atual: {formatPrice(data.currentPrice)}
+                Dispersão: {fmt(data.consensus?.spreadAbs)} · Atual: {fmt(data.currentPrice)}
               </p>
             </div>
           </div>
@@ -359,8 +371,8 @@ export function ModelArenaTab({
                 <th className="w-10 px-4 py-2.5 text-center">Ver</th>
                 <th className="px-3 py-2.5">Rank &amp; Modelo</th>
                 <th className="px-3 py-2.5 text-right">MAPE</th>
-                <th className="px-3 py-2.5 text-right">RMSE (R$/L)</th>
-                <th className="px-3 py-2.5 text-right">MAE (R$/L)</th>
+                <th className="px-3 py-2.5 text-right">RMSE ({unitLabel})</th>
+                <th className="px-3 py-2.5 text-right">MAE ({unitLabel})</th>
                 <th className="px-3 py-2.5 text-right">R²</th>
                 <th className="px-3 py-2.5 text-right">Direção</th>
                 <th className="px-3 py-2.5 text-right">Skill vs. Naive</th>
@@ -437,10 +449,10 @@ export function ModelArenaTab({
                         {m.metrics.mape.toFixed(2).replace('.', ',')}%
                       </td>
                       <td className="font-mono-num whitespace-nowrap px-3 py-2.5 text-right font-semibold text-slate-800 dark:text-slate-200">
-                        {formatPrice(m.metrics.rmse, 3)}
+                        {fmt(m.metrics.rmse, 3)}
                       </td>
                       <td className="font-mono-num whitespace-nowrap px-3 py-2.5 text-right text-slate-600 dark:text-slate-300">
-                        {formatPrice(m.metrics.mae, 3)}
+                        {fmt(m.metrics.mae, 3)}
                       </td>
                       <td className="font-mono-num whitespace-nowrap px-3 py-2.5 text-right text-slate-600 dark:text-slate-300">
                         {m.metrics.r2.toFixed(2).replace('.', ',')}
@@ -475,7 +487,7 @@ export function ModelArenaTab({
                       </td>
                       <td className="font-mono-num whitespace-nowrap px-4 py-2.5 text-right">
                         <div className="font-bold text-slate-900 dark:text-white">
-                          {formatPrice(m.projectedEndPrice)}
+                          {fmt(m.projectedEndPrice)}
                         </div>
                         <div
                           className={`text-[10px] font-semibold ${
@@ -530,8 +542,8 @@ export function ModelArenaTab({
                     tick={{ fill: tickFill, fontSize: 10 }}
                     tickLine={false}
                     axisLine={false}
-                    width={58}
-                    tickFormatter={(v: number) => `R$ ${v.toFixed(2).replace('.', ',')}`}
+                    width={64}
+                    tickFormatter={(v: number) => fmtAxis(v)}
                   />
                   <Tooltip
                     content={({ active, payload }) => {
@@ -548,7 +560,7 @@ export function ModelArenaTab({
                               Realizado ANP
                             </span>
                             <strong className="font-mono-num text-sm text-slate-900 dark:text-white">
-                              {formatPrice(actualVal)}/L
+                              {fmt(actualVal)}/L
                             </strong>
                           </div>
                           <div className="mt-1.5 space-y-1 text-[11px]">
@@ -565,10 +577,9 @@ export function ModelArenaTab({
                                     {m.shortName}
                                   </span>
                                   <span className="font-mono-num">
-                                    <strong>{formatPrice(pred)}</strong>{' '}
+                                    <strong>{fmt(pred)}</strong>{' '}
                                     <span className="text-[10px] text-slate-400">
-                                      ({err >= 0 ? '+' : ''}
-                                      {(err * 100).toFixed(1)}¢)
+                                      ({fmtSubunitDelta(err)})
                                     </span>
                                   </span>
                                 </div>
@@ -644,8 +655,8 @@ export function ModelArenaTab({
                     tick={{ fill: tickFill, fontSize: 10 }}
                     tickLine={false}
                     axisLine={false}
-                    width={58}
-                    tickFormatter={(v: number) => `R$ ${v.toFixed(2).replace('.', ',')}`}
+                    width={64}
+                    tickFormatter={(v: number) => fmtAxis(v)}
                   />
                   {splitForecastLabel && (
                     <ReferenceLine
@@ -667,7 +678,7 @@ export function ModelArenaTab({
                           {!isFut && row.actual !== undefined && (
                             <div className="mt-1.5 flex justify-between">
                               <span className="text-slate-600 dark:text-slate-300">Realizado ANP</span>
-                              <strong className="font-mono-num">{formatPrice(Number(row.actual))}/L</strong>
+                              <strong className="font-mono-num">{fmt(Number(row.actual))}/L</strong>
                             </div>
                           )}
                           {isFut && (
@@ -685,7 +696,7 @@ export function ModelArenaTab({
                                       {m.shortName}
                                     </span>
                                     <strong className="font-mono-num text-slate-900 dark:text-white">
-                                      {formatPrice(Number(row[m.id]))}
+                                      {fmt(Number(row[m.id]))}
                                     </strong>
                                   </div>
                                 ))}
@@ -742,7 +753,7 @@ export function ModelArenaTab({
                   Erro Quadrático Médio — RMSE (menor é melhor)
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Erro em centavos por litro nas 22 semanas de validação
+                  Erro em {isUsd ? 'centavos de dólar' : 'centavos'} por litro nas 22 semanas de validação
                 </p>
               </div>
             </div>
@@ -751,7 +762,7 @@ export function ModelArenaTab({
                 <BarChart
                   data={models.map((m) => ({
                     name: m.shortName,
-                    rmseCents: Math.round(m.metrics.rmse * 1000) / 10,
+                    rmseCents: Math.round((convert(m.metrics.rmse) ?? m.metrics.rmse) * 1000) / 10,
                     color: m.color,
                   }))}
                   layout="vertical"
@@ -761,7 +772,7 @@ export function ModelArenaTab({
                   <XAxis
                     type="number"
                     tick={{ fill: tickFill, fontSize: 10 }}
-                    tickFormatter={(v: number) => `${v.toFixed(1)}¢`}
+                    tickFormatter={(v: number) => `${v.toFixed(1)}${isUsd ? '¢ US' : '¢'}`}
                   />
                   <YAxis
                     type="category"
@@ -772,7 +783,10 @@ export function ModelArenaTab({
                     axisLine={false}
                   />
                   <Tooltip
-                    formatter={(val: number) => [`${val.toFixed(1).replace('.', ',')} centavos/L`, 'RMSE']}
+                    formatter={(val: number) => [
+                      `${val.toFixed(1).replace('.', ',')} ${isUsd ? 'centavos de dólar/L' : 'centavos/L'}`,
+                      'RMSE',
+                    ]}
                     contentStyle={{
                       backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
                       borderColor: isDark ? '#334155' : '#E2E8F0',

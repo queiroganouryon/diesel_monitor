@@ -104,7 +104,71 @@ db.exec(`
     notes TEXT,
     impact_pct REAL,
     url TEXT,
+    country TEXT NOT NULL DEFAULT 'BR',
     created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS latam_admin1 (
+    country TEXT NOT NULL,
+    code TEXT NOT NULL,
+    name TEXT NOT NULL,
+    name_norm TEXT NOT NULL,
+    PRIMARY KEY (country, code)
+  );
+
+  CREATE TABLE IF NOT EXISTS latam_fuel_prices (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    country TEXT NOT NULL,
+    admin1_code TEXT,
+    admin1_name TEXT NOT NULL,
+    locality TEXT,
+    station_id TEXT NOT NULL,
+    station_name TEXT NOT NULL,
+    brand TEXT NOT NULL,
+    address TEXT,
+    lat REAL,
+    lon REAL,
+    product TEXT NOT NULL,
+    price_local REAL NOT NULL,
+    currency TEXT NOT NULL,
+    collected_date TEXT NOT NULL,
+    snapshot_date TEXT NOT NULL,
+    UNIQUE(country, station_id, product, snapshot_date)
+  );
+
+  CREATE TABLE IF NOT EXISTS latam_sync_state (
+    country TEXT PRIMARY KEY,
+    status TEXT NOT NULL,
+    message TEXT NOT NULL,
+    last_attempt_at TEXT,
+    last_success_at TEXT,
+    latest_date TEXT,
+    station_count INTEGER NOT NULL DEFAULT 0,
+    row_count INTEGER NOT NULL DEFAULT 0,
+    source_name TEXT NOT NULL,
+    source_url TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS latam_price_history (
+    country TEXT NOT NULL,
+    admin1_code TEXT NOT NULL,
+    week_start TEXT NOT NULL,
+    avg_price REAL NOT NULL,
+    min_price REAL,
+    max_price REAL,
+    sample_count INTEGER NOT NULL DEFAULT 0,
+    source TEXT NOT NULL,
+    PRIMARY KEY (country, admin1_code, week_start)
+  );
+
+  CREATE TABLE IF NOT EXISTS fadeeac_monthly (
+    ym TEXT NOT NULL,
+    rubro_code TEXT NOT NULL,
+    rubro_label TEXT NOT NULL,
+    mom_pct REAL NOT NULL,
+    ytd_index REAL,
+    source_url TEXT NOT NULL,
+    PRIMARY KEY (ym, rubro_code)
   );
 
   CREATE INDEX IF NOT EXISTS idx_mun_norm ON municipalities(state_sigla, nome_norm);
@@ -120,16 +184,26 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_news_pub ON news_events(published_at DESC);
   CREATE INDEX IF NOT EXISTS idx_news_driver ON news_events(driver, published_at DESC);
   CREATE INDEX IF NOT EXISTS idx_custom_events_date ON custom_events(event_date DESC);
+  CREATE INDEX IF NOT EXISTS idx_latam_fp_country_snap ON latam_fuel_prices(country, snapshot_date, admin1_code);
+  CREATE INDEX IF NOT EXISTS idx_latam_fp_country_prod ON latam_fuel_prices(country, product, snapshot_date);
+  CREATE INDEX IF NOT EXISTS idx_latam_hist_lookup ON latam_price_history(country, admin1_code, week_start);
+  CREATE INDEX IF NOT EXISTS idx_fadeeac_ym ON fadeeac_monthly(ym, rubro_code);
 `);
 
-// Safe incremental column migration for existing SQLite databases
-try {
-  const cols = db.prepare('PRAGMA table_info(custom_events)').all() as { name: string }[];
-  if (!cols.some((c) => c.name === 'url')) {
-    db.exec('ALTER TABLE custom_events ADD COLUMN url TEXT');
+// Safe incremental column migrations for existing SQLite databases
+for (const [table, col, def] of [
+  ['custom_events', 'url', 'TEXT'],
+  ['custom_events', 'country', "TEXT NOT NULL DEFAULT 'BR'"],
+  ['news_events', 'country', "TEXT NOT NULL DEFAULT 'BR'"],
+] as const) {
+  try {
+    const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+    if (!cols.some((c) => c.name === col)) {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+    }
+  } catch {
+    // ignore if already present
   }
-} catch {
-  // ignore if already present
 }
 
 export function getMeta(key: string): string | null {

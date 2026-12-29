@@ -11,7 +11,8 @@ import {
 } from 'recharts';
 import { GitCompare, Grid3X3, Plus, Timer, X } from 'lucide-react';
 import type { RelationEntitySummary, RelationsResponse } from '../../types';
-import { formatPrice, formatVariation } from '../../lib/format';
+import { formatVariation } from '../../lib/format';
+import { useBrazilCurrency } from '../../context/CurrencyContext';
 
 interface RelationsSectionProps {
   data: RelationsResponse | null;
@@ -84,6 +85,7 @@ export function RelationsSection({
   onChangeWindow,
   onFocusScope,
 }: RelationsSectionProps) {
+  const { fmt, fmtAxis, unitLabel } = useBrazilCurrency();
   const [metricMode, setMetricMode] = useState<'base100' | 'price'>('base100');
   const [selectedKeys, setSelectedKeys] = useState<string[]>([
     'BR',
@@ -167,13 +169,13 @@ export function RelationsSection({
                 Variação Comparativa: Brasil, Regiões, Estados &amp; Brent
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Compare quem subiu mais rápido no período ({metricMode === 'base100' ? 'Índice Base 100 no início da janela' : 'Preço real em R$/litro'})
+                Compare quem subiu mais rápido no período ({metricMode === 'base100' ? 'Índice Base 100 no início da janela' : `Preço real em ${unitLabel}`})
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Base 100 vs R$/L */}
+            {/* Base 100 vs Price */}
             <div className="inline-flex rounded-xl bg-slate-100 p-0.5 text-[11px] dark:bg-slate-800">
               <button
                 type="button"
@@ -195,7 +197,7 @@ export function RelationsSection({
                     : 'text-slate-500 hover:text-slate-900 dark:text-slate-400'
                 }`}
               >
-                Preço (R$/L)
+                Preço ({unitLabel})
               </button>
             </div>
 
@@ -335,11 +337,9 @@ export function RelationsSection({
                   tick={{ fill: tickFill, fontSize: 11 }}
                   tickLine={false}
                   axisLine={false}
-                  width={60}
+                  width={66}
                   tickFormatter={(v: number) =>
-                    metricMode === 'base100'
-                      ? `${v.toFixed(0)}`
-                      : `R$ ${v.toFixed(2).replace('.', ',')}`
+                    metricMode === 'base100' ? `${v.toFixed(0)}` : fmtAxis(v)
                   }
                 />
                 {metricMode === 'base100' && (
@@ -373,7 +373,7 @@ export function RelationsSection({
                                 <strong className="font-mono-num text-slate-900 dark:text-white">
                                   {metricMode === 'base100'
                                     ? `${val.toFixed(1).replace('.', ',')} (${val >= 100 ? '+' : ''}${(val - 100).toFixed(1).replace('.', ',')}%)`
-                                    : `${formatPrice(val)}/L`}
+                                    : `${fmt(val)}/L`}
                                 </strong>
                               </div>
                             );
@@ -603,7 +603,7 @@ export function RelationsSection({
                         <span className="font-normal text-slate-400">({item.sigla})</span>
                       </div>
                       <div className="text-[10px] text-slate-400 tabular-nums">
-                        Atual {formatPrice(item.currentPrice)} · r BR = {item.corrWithBrazil.toFixed(2).replace('.', ',')}
+                        Atual {fmt(item.currentPrice)} · r BR = {item.corrWithBrazil.toFixed(2).replace('.', ',')}
                       </div>
                     </td>
                     <td className="font-mono-num whitespace-nowrap px-2 py-2 text-right font-bold">

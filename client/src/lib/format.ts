@@ -83,3 +83,34 @@ export function getHeatGradientCss(isDark: boolean): string {
   const parts = stops.map((s) => `rgb(${s.c.r}, ${s.c.g}, ${s.c.b}) ${Math.round(s.t * 100)}%`);
   return `linear-gradient(90deg, ${parts.join(', ')})`;
 }
+
+export function convertLocalPrice(
+  localValue: number | null | undefined,
+  mode: 'LOCAL' | 'BRL' | 'USD',
+  fx?: { toUsd: number; toBrl: number } | null
+): number | null {
+  if (localValue === null || localValue === undefined || !Number.isFinite(localValue)) return null;
+  if (mode === 'LOCAL' || !fx) return localValue;
+  return mode === 'USD' ? localValue * fx.toUsd : localValue * fx.toBrl;
+}
+
+export function formatLatamPrice(
+  localValue: number | null | undefined,
+  mode: 'LOCAL' | 'BRL' | 'USD',
+  fx?: { currency: string; symbol: string; toUsd: number; toBrl: number } | null
+): string {
+  const v = convertLocalPrice(localValue, mode, fx);
+  if (v === null) return '—';
+  if (mode === 'BRL') {
+    return `R$ ${v.toFixed(2).replace('.', ',')}`;
+  }
+  if (mode === 'USD') {
+    return `US$ ${v.toFixed(2).replace('.', ',')}`;
+  }
+  const currency = fx?.currency ?? 'BRL';
+  const sym = fx?.symbol ?? 'R$';
+  if (currency === 'CLP' || (currency === 'ARS' && v >= 100)) {
+    return `${sym} ${new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }).format(Math.round(v))}`;
+  }
+  return `${sym} ${v.toFixed(2).replace('.', ',')}`;
+}

@@ -58,77 +58,124 @@ export const DRIVER_META: Record<
   },
 };
 
-const RSS_FEEDS: { name: string; url: string; filterRelevant: boolean }[] = [
+const RSS_FEEDS: { name: string; country: 'BR' | 'MX' | 'CL' | 'AR'; url: string; filterRelevant: boolean }[] = [
   {
     name: 'Agência Brasil',
+    country: 'BR',
     url: 'https://agenciabrasil.ebc.com.br/rss/economia/feed.xml',
     filterRelevant: true,
   },
   {
     name: 'Google News',
+    country: 'BR',
     url: 'https://news.google.com/rss/search?q=%22pre%C3%A7o+do+diesel%22+OR+%22diesel+S10%22+OR+%22reajuste+diesel%22&hl=pt-BR&gl=BR&ceid=BR:pt-419',
     filterRelevant: false,
   },
   {
     name: 'Google News',
+    country: 'BR',
     url: 'https://news.google.com/rss/search?q=petrobras+diesel+OR+refinaria+diesel&hl=pt-BR&gl=BR&ceid=BR:pt-419',
     filterRelevant: false,
   },
   {
     name: 'Google News',
+    country: 'BR',
     url: 'https://news.google.com/rss/search?q=%22petr%C3%B3leo+brent%22+OR+OPEP+combust%C3%ADveis+brasil&hl=pt-BR&gl=BR&ceid=BR:pt-419',
     filterRelevant: false,
   },
   {
     name: 'Google News',
+    country: 'BR',
     url: 'https://news.google.com/rss/search?q=ICMS+combust%C3%ADveis+OR+ICMS+diesel+OR+biodiesel+mistura&hl=pt-BR&gl=BR&ceid=BR:pt-419',
     filterRelevant: false,
   },
   {
     name: 'Google News',
+    country: 'BR',
     url: 'https://news.google.com/rss/search?q=ANP+combust%C3%ADveis+diesel+pre%C3%A7o+m%C3%A9dio&hl=pt-BR&gl=BR&ceid=BR:pt-419',
+    filterRelevant: false,
+  },
+  // México (es-MX)
+  {
+    name: 'Google News MX',
+    country: 'MX',
+    url: 'https://news.google.com/rss/search?q=precio+diesel+mexico+OR+pemex+diesel+OR+IEPS+diesel&hl=es-419&gl=MX&ceid=MX:es-419',
+    filterRelevant: false,
+  },
+  {
+    name: 'Google News MX',
+    country: 'MX',
+    url: 'https://news.google.com/rss/search?q=CRE+combustibles+mexico+OR+gasolineras+diesel+mexico&hl=es-419&gl=MX&ceid=MX:es-419',
+    filterRelevant: false,
+  },
+  // Chile (es-CL)
+  {
+    name: 'Google News CL',
+    country: 'CL',
+    url: 'https://news.google.com/rss/search?q=ENAP+diesel+chile+OR+precio+petroleo+diesel+chile+OR+MEPCO&hl=es-419&gl=CL&ceid=CL:es-419',
+    filterRelevant: false,
+  },
+  {
+    name: 'Google News CL',
+    country: 'CL',
+    url: 'https://news.google.com/rss/search?q=bencina+en+linea+CNE+OR+combustibles+ENAP+chile&hl=es-419&gl=CL&ceid=CL:es-419',
+    filterRelevant: false,
+  },
+  // Argentina (es-AR)
+  {
+    name: 'Google News AR',
+    country: 'AR',
+    url: 'https://news.google.com/rss/search?q=YPF+gasoil+OR+precio+gasoil+argentina+OR+surtidor+combustibles+argentina&hl=es-419&gl=AR&ceid=AR:es-419',
+    filterRelevant: false,
+  },
+  {
+    name: 'Google News AR',
+    country: 'AR',
+    url: 'https://news.google.com/rss/search?q=aumento+combustibles+argentina+OR+impuesto+combustibles+gasoil&hl=es-419&gl=AR&ceid=AR:es-419',
     filterRelevant: false,
   },
 ];
 
 const DRIVER_KEYWORDS: Record<NewsDriverKey, string[]> = {
   petrobras: [
-    'PETROBRAS', 'REFINARIA', 'REFINARIAS', 'REAJUSTE', 'PARIDADE', 'PPI', 'ACELEN',
-    'MATARIPE', 'DISTRIBUIDORA', 'BOMBA', 'POSTOS', 'ANP', 'COMBUSTIVEIS',
+    'PETROBRAS', 'REFINARIA', 'REFINARIAS', 'REFINERIA', 'REAJUSTE', 'PARIDADE', 'PPI', 'ACELEN',
+    'MATARIPE', 'DISTRIBUIDORA', 'BOMBA', 'POSTOS', 'ANP', 'COMBUSTIVEIS', 'COMBUSTIBLES',
+    'PEMEX', 'ENAP', 'YPF', 'COPEC', 'AXION', 'SHELL', 'SURTIDOR', 'GASOLINERA', 'CRE', 'CNE',
   ],
   brent: [
     'BRENT', 'OPEP', 'BARRIL', 'PETROLEO', 'WTI', 'ORIENTE MEDIO', 'GEOPOLITIC',
-    'CONFLITO', 'GUERRA', 'OFERTA MUNDIAL', 'ESTOQUES DE PETROLEO', 'CRUDE',
+    'CONFLITO', 'CONFLICTO', 'GUERRA', 'OFERTA MUNDIAL', 'ESTOQUES DE PETROLEO', 'CRUDE',
   ],
   dolar: [
     'DOLAR', 'CAMBIO', 'PTAX', 'SELIC', 'BANCO CENTRAL', 'MOEDA', 'JUROS', 'FED',
-    'INFLACAO', 'IPCA',
+    'INFLACAO', 'INFLACION', 'IPCA', 'PESO MEXICANO', 'PESO CHILENO', 'PESO ARGENTINO', 'BANXICO', 'BCRA',
   ],
   impostos: [
-    'ICMS', 'IMPOSTO', 'TRIBUTO', 'ALIQUOTA', 'CONFAZ', 'PIS', 'COFINS', 'CIDE',
-    'AD REM', 'ONERACAO', 'DESONERACAO', 'FISCAL', 'SUBSIDIO',
+    'ICMS', 'IMPOSTO', 'IMPUESTO', 'TRIBUTO', 'ALIQUOTA', 'CONFAZ', 'PIS', 'COFINS', 'CIDE',
+    'AD REM', 'ONERACAO', 'DESONERACAO', 'FISCAL', 'SUBSIDIO', 'IEPS', 'MEPCO', 'HACIENDA',
   ],
   biodiesel: [
-    'BIODIESEL', 'B14', 'B15', 'B16', 'B13', 'MISTURA OBRIGATORIA', 'BIOCOMBUSTIVEL',
+    'BIODIESEL', 'B14', 'B15', 'B16', 'B13', 'MISTURA OBRIGATORIA', 'BIOCOMBUSTIVEL', 'BIOCOMBUSTIBLE',
     'SOJA', 'CNPE', 'DIESEL VERDE', 'HVO',
   ],
   logistica: [
-    'FRETE', 'SAFRA', 'CAMINHONEIRO', 'RODOVIA', 'TRANSPORTE', 'DEMANDA', 'COLHEITA',
-    'ESCOAMENTO', 'FROTA', 'GREVE', 'PARALISACAO', 'LOGISTICA',
+    'FRETE', 'FLETE', 'SAFRA', 'COSECHA', 'CAMINHONEIRO', 'CAMIONERO', 'RODOVIA', 'TRANSPORTE',
+    'DEMANDA', 'COLHEITA', 'ESCOAMENTO', 'FROTA', 'GREVE', 'PARALISACAO', 'PARO', 'LOGISTICA',
   ],
 };
 
 const UP_WORDS = [
-  'SOBE', 'SUBIU', 'ALTA', 'AUMENTO', 'AUMENTA', 'ENCARECE', 'DISPARA', 'DISPAROU',
-  'PRESSIONA', 'RECORDE', 'AVANCA', 'ELEVACAO', 'MAIS CARO', 'ACELERA', 'REAJUSTE',
-  'CORTE DE PRODUCAO', 'TENSAO', 'GUERRA', 'ESCALADA', 'IMPULSIONA', 'VALORIZA',
-  'ACIMA', 'MAXIMA', 'CRESCIMENTO', 'SALTA', 'RETOMA ALTA', 'FORTE ALTA',
+  'SOBE', 'SUBIU', 'SUBE', 'SUBIO', 'ALTA', 'ALZA', 'AUMENTO', 'AUMENTA', 'ENCARECE', 'DISPARA', 'DISPAROU',
+  'PRESSIONA', 'PRESIONA', 'RECORDE', 'RECORD', 'AVANCA', 'AVANZA', 'ELEVACAO', 'MAIS CARO', 'MAS CARO',
+  'ACELERA', 'REAJUSTE', 'CORTE DE PRODUCAO', 'TENSAO', 'TENSION', 'GUERRA', 'ESCALADA', 'IMPULSIONA',
+  'VALORIZA', 'ACIMA', 'MAXIMA', 'CRESCIMENTO', 'SALTA', 'RETOMA ALTA', 'FORTE ALTA',
 ];
 
 const DOWN_WORDS = [
-  'CAI', 'CAIU', 'QUEDA', 'REDUCAO', 'REDUZ', 'BARATEIA', 'RECUA', 'DESABA', 'ALIVIO',
-  'CORTA PRECO', 'BAIXA', 'DESACELERA', 'MAIS BARATO', 'DESVALORIZA', 'MENOR NIVEL',
-  'MINIMA', 'RETRAI', 'REDUZIU', 'DESCONTO', 'DERRUBA', 'DESPENCA', 'RECUO',
+  'CAI', 'CAIU', 'CAE', 'CAYO', 'QUEDA', 'CAIDA', 'REDUCAO', 'REDUCCION', 'REDUZ', 'REDUCE', 'BARATEIA',
+  'RECUA', 'RETROCEDE', 'DESABA', 'ALIVIO', 'CORTA PRECO', 'BAIXA', 'BAJA', 'BAJO', 'DESACELERA',
+  'MAIS BARATO', 'MAS BARATO', 'DESVALORIZA', 'MENOR NIVEL', 'MINIMA', 'RETRAI', 'REDUZIU', 'DESCONTO',
+  'DERRUBA', 'DESPENCA', 'RECUO',
 ];
 
 const CORE_FUEL_TERMS = [
@@ -272,8 +319,8 @@ export async function syncNewsFeeds(): Promise<{ fetched: number; inserted: numb
 
   const stmt = db.prepare(`
     INSERT OR IGNORE INTO news_events (
-      title, title_norm, source, url, published_at, driver, sentiment, relevance, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      title, title_norm, source, url, published_at, driver, sentiment, relevance, country, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
   const nowIso = new Date().toISOString();
@@ -310,6 +357,7 @@ export async function syncNewsFeeds(): Promise<{ fetched: number; inserted: numb
           cls.driver,
           cls.sentiment,
           cls.relevance,
+          feed.country,
           nowIso
         );
         if (Number(runRes.changes) > 0) inserted++;
@@ -342,6 +390,7 @@ export interface CustomEventInput {
   notes?: string;
   impactPct?: number | null;
   url?: string | null;
+  country?: 'BR' | 'MX' | 'CL' | 'AR';
 }
 
 export function createCustomEvent(input: CustomEventInput) {
@@ -353,11 +402,12 @@ export function createCustomEvent(input: CustomEventInput) {
     : new Date().toISOString().slice(0, 10);
   const createdAt = new Date().toISOString();
   const cleanUrl = input.url && /^https?:\/\//i.test(input.url.trim()) ? input.url.trim() : null;
+  const country = input.country ?? 'BR';
 
   const res = db
     .prepare(`
-      INSERT INTO custom_events (event_date, title, driver, sentiment, notes, impact_pct, url, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO custom_events (event_date, title, driver, sentiment, notes, impact_pct, url, country, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `)
     .run(
       cleanDate,
@@ -369,12 +419,13 @@ export function createCustomEvent(input: CustomEventInput) {
         ? Math.round(input.impactPct * 100) / 100
         : null,
       cleanUrl,
+      country,
       createdAt
     );
 
   return db
     .prepare(
-      `SELECT id, event_date AS eventDate, title, driver, sentiment, notes, impact_pct AS impactPct, url, created_at AS createdAt
+      `SELECT id, event_date AS eventDate, title, driver, sentiment, notes, impact_pct AS impactPct, url, country, created_at AS createdAt
        FROM custom_events WHERE id = ?`
     )
     .get(Number(res.lastInsertRowid));
@@ -394,22 +445,25 @@ function mondayOfIso(iso: string): string {
 }
 
 export function getNewsIntelligence(options: {
+  country?: 'BR' | 'MX' | 'CL' | 'AR';
   driver?: string;
   sentiment?: string;
   limit?: number;
   product?: 'S10' | 'S500' | 'ALL';
 } = {}) {
+  const country = options.country ?? 'BR';
   const limit = Math.min(Math.max(options.limit ?? 40, 1), 120);
 
-  // 1. All recent news (last 180 days) for driver aggregation + empirical impact check
+  // 1. All recent news for the selected country
   const allNews = db
     .prepare(`
       SELECT id, title, source, url, published_at AS publishedAt, driver, sentiment, relevance
       FROM news_events
+      WHERE country = ?
       ORDER BY published_at DESC, relevance DESC
       LIMIT 400
     `)
-    .all() as {
+    .all(country) as {
       id: number;
       title: string;
       source: string;
@@ -424,9 +478,10 @@ export function getNewsIntelligence(options: {
     .prepare(`
       SELECT id, event_date AS eventDate, title, driver, sentiment, notes, impact_pct AS impactPct, url, created_at AS createdAt
       FROM custom_events
+      WHERE country = ?
       ORDER BY event_date DESC, id DESC
     `)
-    .all() as {
+    .all(country) as {
       id: number;
       eventDate: string;
       title: string;

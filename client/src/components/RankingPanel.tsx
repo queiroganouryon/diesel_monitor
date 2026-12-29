@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
 import { ArrowDownNarrowWide, ArrowUpNarrowWide, ChevronRight } from 'lucide-react';
 import type { RankingItem, RankingResponse } from '../types';
-import { formatNumber, formatPrice, formatVariation, getHeatColor } from '../lib/format';
+import { formatNumber, formatVariation, getHeatColor } from '../lib/format';
+import { useBrazilCurrency } from '../context/CurrencyContext';
+import { useI18n } from '../context/I18nContext';
 
 interface RankingPanelProps {
   ranking: RankingResponse | null;
@@ -22,6 +24,8 @@ export function RankingPanel({
   onHoverItem,
   onSelectItem,
 }: RankingPanelProps) {
+  const { fmt } = useBrazilCurrency();
+  const { tx } = useI18n();
   const [order, setOrder] = useState<'cheapest' | 'priciest'>('cheapest');
 
   const { sorted, minPrice, maxPrice } = useMemo(() => {
@@ -35,10 +39,10 @@ export function RankingPanel({
 
   const title =
     ranking?.rankLevel === 'municipality'
-      ? `Municípios · ${ranking.scope.state?.sigla ?? ''}`
+      ? `${tx('Municípios', 'Municipios', 'Cities')} · ${ranking.scope.state?.sigla ?? ''}`
       : ranking?.scope.region
-        ? `Estados · Região ${ranking.scope.region.nome}`
-        : 'Ranking por Estado';
+        ? `${tx('Estados', 'Estados', 'States')} · ${tx('Região', 'Región', 'Region')} ${ranking.scope.region.nome}`
+        : tx('Ranking por Estado', 'Ranking por Estado', 'Ranking by State');
 
   return (
     <div className="flex h-[560px] flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs lg:h-full lg:max-h-[670px] dark:border-slate-800 dark:bg-[#111827]">
@@ -48,8 +52,12 @@ export function RankingPanel({
           <h2 className="text-sm font-bold text-slate-900 dark:text-white">{title}</h2>
           <p className="text-[11px] text-slate-500 dark:text-slate-400">
             {sorted.length > 0
-              ? `${formatNumber(sorted.length)} ${ranking?.rankLevel === 'municipality' ? 'cidades pesquisadas' : 'estados'} · clique para explorar`
-              : 'Sem registros no período'}
+              ? `${formatNumber(sorted.length)} ${
+                  ranking?.rankLevel === 'municipality'
+                    ? tx('cidades pesquisadas', 'ciudades relevadas', 'surveyed cities')
+                    : tx('estados', 'estados', 'states')
+                } · ${tx('clique para explorar', 'clic para explorar', 'click to explore')}`
+              : tx('Sem registros no período', 'Sin registros en el período', 'No records in period')}
           </p>
         </div>
 
@@ -64,7 +72,7 @@ export function RankingPanel({
             }`}
           >
             <ArrowDownNarrowWide className="h-3 w-3" />
-            Mais baratos
+            {tx('Mais baratos', 'Más baratos', 'Cheapest')}
           </button>
           <button
             type="button"
@@ -76,7 +84,7 @@ export function RankingPanel({
             }`}
           >
             <ArrowUpNarrowWide className="h-3 w-3" />
-            Mais caros
+            {tx('Mais caros', 'Más caros', 'Priciest')}
           </button>
         </div>
       </div>
@@ -94,7 +102,11 @@ export function RankingPanel({
           </div>
         ) : sorted.length === 0 ? (
           <div className="flex h-full items-center justify-center p-6 text-center text-xs text-slate-500 dark:text-slate-400">
-            Nenhum registro encontrado para os filtros ativos. Experimente ampliar o período ou selecionar todas as bandeiras.
+            {tx(
+              'Nenhum registro encontrado para os filtros ativos. Experimente ampliar o período ou selecionar todas as bandeiras.',
+              'No se encontraron registros para los filtros activos. Prueba ampliar el período o seleccionar todas las banderas.',
+              'No records found for active filters. Try widening the date range or selecting all brands.'
+            )}
           </div>
         ) : (
           <ul className="space-y-1">
@@ -144,7 +156,7 @@ export function RankingPanel({
                           )}
                         </span>
                         <span className="font-mono-num shrink-0 text-xs font-bold text-slate-900 dark:text-white">
-                          {formatPrice(item.avgPrice)}
+                          {fmt(item.avgPrice)}
                         </span>
                       </div>
 
@@ -156,7 +168,7 @@ export function RankingPanel({
                           />
                         </div>
                         <span className="shrink-0 text-[10px] text-slate-400 tabular-nums">
-                          {formatNumber(item.stationCount)} postos
+                          {formatNumber(item.stationCount)} {tx('postos', 'est.', 'st.')}
                         </span>
                         {item.diffFromBrazilPct !== null && (
                           <span
@@ -186,9 +198,11 @@ export function RankingPanel({
       {/* Footer reference */}
       {ranking?.brazilAvg !== null && ranking?.brazilAvg !== undefined && (
         <div className="flex items-center justify-between border-t border-slate-200/80 bg-slate-50/70 px-4 py-2 text-[11px] text-slate-500 dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-400">
-          <span>Referência nacional ({ranking.period.label})</span>
+          <span>
+            {tx('Referência nacional', 'Referencia nacional', 'National benchmark')} ({ranking.period.label})
+          </span>
           <strong className="font-mono-num text-slate-800 dark:text-slate-200">
-            Brasil: {formatPrice(ranking.brazilAvg)}/L
+            {tx('Brasil', 'Brasil', 'Brazil')}: {fmt(ranking.brazilAvg)}/L
           </strong>
         </div>
       )}

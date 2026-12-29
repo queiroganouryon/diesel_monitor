@@ -2,13 +2,13 @@ import { useEffect, useState } from 'react';
 import {
   ArrowDownRight,
   ArrowUpRight,
-  BrainCircuit,
   DollarSign,
   Globe2,
   MapPin,
   Minus,
   Newspaper,
   RefreshCw,
+  Scale,
   TrendingUp,
 } from 'lucide-react';
 import type {
@@ -24,9 +24,14 @@ import type {
 } from '../../types';
 import { api } from '../../lib/api';
 import { formatDateBr, formatPrice, formatProductLabel, formatVariation } from '../../lib/format';
+import { useBrazilCurrency } from '../../context/CurrencyContext';
+import { useI18n } from '../../context/I18nContext';
 import { ForecastSection } from './ForecastSection';
 import { NewsIntelSection } from './NewsIntelSection';
+import { PassThroughTab } from './PassThroughTab';
 import { RelationsSection } from './RelationsSection';
+import { MarketStructureCard } from '../latam/MarketStructureCard';
+import { CountryFreightRiskCard } from '../latam/CountryFreightRiskCard';
 
 interface IntelligenceTabProps {
   filters: ActiveFilters;
@@ -55,6 +60,8 @@ export function IntelligenceTab({
   onNavigateRegion,
   onNavigateState,
 }: IntelligenceTabProps) {
+  const { fmt, isUsd } = useBrazilCurrency();
+  const { tx } = useI18n();
   const [horizon, setHorizon] = useState<4 | 8 | 12>(8);
   const [scenario, setScenario] = useState<{
     usdTarget?: number;
@@ -213,9 +220,12 @@ export function IntelligenceTab({
   };
 
   const headline = forecast?.headline;
-  const metrics = forecast?.model?.metrics;
   const macro = forecast?.macroSnapshot;
   const thermo = newsIntel?.thermometer;
+  const brentSharePct =
+    headline?.currentPrice && macro?.brentBrlLiter
+      ? (macro.brentBrlLiter / headline.currentPrice) * 100
+      : null;
 
   return (
     <div className="space-y-5">
@@ -244,23 +254,23 @@ export function IntelligenceTab({
           <div className="relative flex items-center">
             <MapPin className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
             <select
-              aria-label="Recorte geográfico da previsão"
+              aria-label={tx('Recorte geográfico da previsão', 'Recorte geográfico del pronóstico', 'Forecast geographic scope')}
               value={currentScopeValue}
               onChange={(e) => handleScopeSelectValue(e.target.value)}
               className="h-9 rounded-xl border border-slate-200 bg-slate-50/70 pl-8 pr-7 text-xs font-semibold text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100"
             >
-              <option value="BR">Brasil (Nacional)</option>
+              <option value="BR">{tx('Brasil (Nacional)', 'Brasil (Nacional)', 'Brazil (National)')}</option>
               {meta && meta.regions.length > 0 && (
-                <optgroup label="Grandes Regiões">
+                <optgroup label={tx('Grandes Regiões', 'Grandes Regiones', 'Regions')}>
                   {meta.regions.map((r) => (
                     <option key={r.id} value={`REG:${r.id}`}>
-                      Região {r.nome}
+                      {tx('Região', 'Región', 'Region')} {r.nome}
                     </option>
                   ))}
                 </optgroup>
               )}
               {meta && meta.states.length > 0 && (
-                <optgroup label="Estados (UF)">
+                <optgroup label={tx('Estados (UF)', 'Estados (UF)', 'States (UF)')}>
                   {meta.states.map((s) => (
                     <option key={s.id} value={`UF:${s.id}`}>
                       {s.nome} ({s.sigla})
@@ -279,17 +289,19 @@ export function IntelligenceTab({
           className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${syncingIntel ? 'animate-spin' : ''}`} />
-          {syncingIntel ? 'Atualizando BCB, Brent e Notícias...' : 'Atualizar Macro & Notícias'}
+          {syncingIntel
+            ? tx('Atualizando BCB, Brent e Notícias...', 'Actualizando BCB, Brent y Noticias...', 'Syncing FX, Brent & News...')
+            : tx('Atualizar Macro & Notícias', 'Actualizar Macro y Noticias', 'Refresh Macro & News')}
         </button>
       </section>
 
-      {/* Top 4 Predictive & Market KPI Cards */}
+      {/* Top 4 KPI Cards — Market Data + Forecast Outcome for End Users */}
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
-        {/* KPI 1: ML Forecast */}
+        {/* KPI 1: Forecast Projection */}
         <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-[#111827]">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Projeção ({horizon} semanas)
+              {tx('Projeção', 'Proyección', 'Forecast')} ({horizon} {tx('sem.', 'sem.', 'wks')})
             </span>
             {headline && (
               <span
@@ -314,119 +326,133 @@ export function IntelligenceTab({
           </div>
           <div className="mt-2 flex items-baseline gap-1.5">
             <span className="font-mono-num text-2xl font-bold text-slate-900 sm:text-[26px] dark:text-white">
-              {headline ? formatPrice(headline.projectedPrice) : '—'}
+              {headline ? fmt(headline.projectedPrice) : '—'}
             </span>
-            <span className="text-xs text-slate-400">/litro</span>
+            <span className="text-xs text-slate-400">{tx('/litro', '/litro', '/liter')}</span>
+            {isUsd && headline && (
+              <span className="ml-auto font-mono-num text-[11px] font-medium text-slate-400 dark:text-slate-500">
+                {formatPrice(headline.projectedPrice)}
+              </span>
+            )}
           </div>
           <p className="mt-2 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
             {headline ? (
               <>
-                Hoje {formatPrice(headline.currentPrice)} · IC 80%:{' '}
+                {tx('Hoje', 'Hoy', 'Today')} {fmt(headline.currentPrice)} · IC 80%:{' '}
                 <strong className="text-slate-700 dark:text-slate-200">
-                  {formatPrice(headline.projectedLow80)} – {formatPrice(headline.projectedHigh80)}
+                  {fmt(headline.projectedLow80)} – {fmt(headline.projectedHigh80)}
                 </strong>
               </>
             ) : (
-              'Calculando projeção...'
+              tx('Calculando projeção...', 'Calculando proyección...', 'Computing forecast...')
             )}
           </p>
         </div>
 
-        {/* KPI 2: Model Accuracy */}
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-[#111827]">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Acurácia Backtest ML
-            </span>
-            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-400">
-              <BrainCircuit className="h-3.5 w-3.5" />
-            </span>
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="font-mono-num text-2xl font-bold text-emerald-700 sm:text-[26px] dark:text-emerald-400">
-              {metrics ? `${(100 - metrics.mape).toFixed(2).replace('.', ',')}%` : '—'}
-            </span>
-            {metrics && (
-              <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 tabular-nums dark:bg-slate-800 dark:text-slate-300">
-                R² {metrics.r2.toFixed(2).replace('.', ',')}
+          {/* BI KPI 2: Brent & USD PTAX (BCB) */}
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-[#111827]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                {tx('Brent & Dólar PTAX (BCB)', 'Brent y Dólar PTAX (BCB)', 'Brent & USD/BRL FX (PTAX)')}
               </span>
-            )}
-          </div>
-          <p className="mt-2 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
-            {metrics
-              ? `MAPE ${metrics.mape.toFixed(2).replace('.', ',')}% · Direção ${metrics.directionalAccuracy.toFixed(0)}% (${metrics.trainingWeeks} sem.)`
-              : 'Validando walk-forward...'}
-          </p>
-        </div>
-
-        {/* KPI 3: Brent & USD PTAX (BCB) */}
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-[#111827]">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Brent &amp; Dólar PTAX (BCB)
-            </span>
-            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400">
-              <DollarSign className="h-3.5 w-3.5" />
-            </span>
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="font-mono-num text-2xl font-bold text-slate-900 sm:text-[26px] dark:text-white">
-              {macro?.brent ? `US$ ${macro.brent.value.toFixed(1).replace('.', ',')}` : '—'}
-            </span>
-            {macro?.usd && (
-              <span className="font-mono-num text-xs font-semibold text-slate-500 dark:text-slate-400">
-                USD R$ {macro.usd.value.toFixed(2).replace('.', ',')}
+              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400">
+                <DollarSign className="h-3.5 w-3.5" />
               </span>
-            )}
-          </div>
-          <p className="mt-2 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
-            {macro?.brentBrlLiter ? (
-              <>
-                Brent equiv.: <strong className="text-slate-700 dark:text-slate-200">{formatPrice(macro.brentBrlLiter)}/L</strong>
-                {macro.selic ? ` · Selic ${macro.selic.value.toFixed(2).replace('.', ',')}%` : ''}
-              </>
-            ) : (
-              'Sincronizando BCB e Brent...'
-            )}
-          </p>
-        </div>
-
-        {/* KPI 4: News Pressure Thermometer */}
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-[#111827]">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Termômetro de Notícias
-            </span>
-            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-400">
-              {thermo && thermo.score >= 20 ? (
-                <TrendingUp className="h-3.5 w-3.5 text-rose-500" />
-              ) : (
-                <Newspaper className="h-3.5 w-3.5" />
+            </div>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="font-mono-num text-2xl font-bold text-slate-900 sm:text-[26px] dark:text-white">
+                {macro?.brent ? `US$ ${macro.brent.value.toFixed(1).replace('.', ',')}` : '—'}
+              </span>
+              {macro?.usd && (
+                <span className="font-mono-num text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  USD R$ {macro.usd.value.toFixed(2).replace('.', ',')}
+                </span>
               )}
-            </span>
+            </div>
+            <p className="mt-2 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+              {macro?.brentBrlLiter ? (
+                <>
+                  Brent equiv.: <strong className="text-slate-700 dark:text-slate-200">{fmt(macro.brentBrlLiter)}/L</strong>
+                  {macro.selic ? ` · Selic ${macro.selic.value.toFixed(2).replace('.', ',')}%` : ''}
+                </>
+              ) : (
+                tx('Sincronizando BCB e Brent...', 'Sincronizando BCB y Brent...', 'Syncing BCB & Brent...')
+              )}
+            </p>
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span
-              className={`text-lg font-bold tracking-tight sm:text-xl ${
-                thermo && thermo.score >= 20
-                  ? 'text-rose-600 dark:text-rose-400'
-                  : thermo && thermo.score <= -20
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : 'text-slate-900 dark:text-white'
-              }`}
-            >
-              {thermo?.label ?? 'Analisando...'}
-            </span>
-          </div>
-          <p className="mt-2 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
-            {thermo
-              ? `${thermo.alta} alta ↑ · ${thermo.queda} queda ↓ · ${thermo.neutro} neutras (${thermo.sampleSize} recentes)`
-              : 'Agência Brasil + Google News'}
-          </p>
-        </div>
-      </div>
 
-      {/* Section 1: Predictive Growth Chart + Simulator + Feature Importance */}
+          {/* BI KPI 3: Oil Parity Share & Macro Inflation */}
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-[#111827]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                {tx('Paridade Brent & IPCA', 'Paridad Brent e IPCA', 'Brent Parity & CPI (IPCA)')}
+              </span>
+              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400">
+                <Scale className="h-3.5 w-3.5" />
+              </span>
+            </div>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="font-mono-num text-2xl font-bold text-slate-900 sm:text-[26px] dark:text-white">
+                {brentSharePct !== null ? `${brentSharePct.toFixed(1).replace('.', ',')}%` : '—'}
+              </span>
+              <span className="text-xs text-slate-400">
+                {tx('peso do Brent na bomba', 'peso del Brent en surtidor', 'Brent share of pump')}
+              </span>
+            </div>
+            <p className="mt-2 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+              {macro?.ipca
+                ? `IPCA (BCB): ${macro.ipca.value.toFixed(2).replace('.', ',')}% ${tx('a.m.', 'm/m', 'MoM')}`
+                : tx('Indicador oficial BCB SGS', 'Indicador oficial BCB SGS', 'Official BCB SGS indicator')}
+              {macro?.brent?.change30dPct !== null && macro?.brent?.change30dPct !== undefined
+                ? ` · Brent 30d: ${formatVariation(macro.brent.change30dPct)}`
+                : ''}
+            </p>
+          </div>
+
+          {/* BI KPI 4: News Pressure Thermometer */}
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-[#111827]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                {tx('Termômetro de Notícias', 'Termómetro de Noticias', 'News Thermometer')}
+              </span>
+              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-400">
+                {thermo && thermo.score >= 20 ? (
+                  <TrendingUp className="h-3.5 w-3.5 text-rose-500" />
+                ) : (
+                  <Newspaper className="h-3.5 w-3.5" />
+                )}
+              </span>
+            </div>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span
+                className={`text-lg font-bold tracking-tight sm:text-xl ${
+                  thermo && thermo.score >= 20
+                    ? 'text-rose-600 dark:text-rose-400'
+                    : thermo && thermo.score <= -20
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-slate-900 dark:text-white'
+                }`}
+              >
+                {thermo?.label ?? tx('Analisando...', 'Analizando...', 'Analyzing...')}
+              </span>
+            </div>
+            <p className="mt-2 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+              {thermo
+                ? `${thermo.alta} ${tx('alta', 'alza', 'up')} ↑ · ${thermo.queda} ${tx('queda', 'baja', 'down')} ↓ · ${thermo.neutro} ${tx('neutras', 'neutras', 'neutral')} (${thermo.sampleSize})`
+                : 'Agência Brasil + Google News'}
+            </p>
+          </div>
+        </div>
+
+      {/* Section 0: Brazil Structural Supply & Pricing Profile */}
+      {forecast?.marketProfile && (
+        <MarketStructureCard profile={forecast.marketProfile} countryName="Brasil" />
+      )}
+
+      {/* Section 0.5: Brazil Freight Share, Operational Risk & Recommended Actions */}
+      <CountryFreightRiskCard country="BR" horizon={horizon} refreshTick={refreshTick} />
+
+      {/* Section 1: Predictive Growth Chart + What-If Simulator + Feature Influence */}
       <ForecastSection
         data={forecast}
         loading={loadingForecast}
@@ -449,7 +475,20 @@ export function IntelligenceTab({
         onFocusScope={handleFocusFromTable}
       />
 
-      {/* Section 3: News Radar, Empirical Driver Impact & Custom Event Notebook */}
+      {/* Section 3: Market Pass-Through Lag (Brent & FX → Pump) */}
+      <PassThroughTab
+        filters={filters}
+        meta={meta}
+        isDark={isDark}
+        refreshTick={refreshTick}
+        onUpdateFilters={onUpdateFilters}
+        onNavigateBrazil={onNavigateBrazil}
+        onNavigateRegion={onNavigateRegion}
+        onNavigateState={onNavigateState}
+        embedded
+      />
+
+      {/* Section 4: News Radar, Empirical Driver Impact & Custom Event Notebook */}
       <NewsIntelSection
         data={newsIntel}
         loading={loadingNews}

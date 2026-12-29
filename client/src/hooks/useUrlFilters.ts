@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { ActiveFilters, AppTab, MapLayer, ProductFilter } from '../types';
+import type {
+  ActiveFilters,
+  AppTab,
+  CountryScope,
+  CurrencyMode,
+  MapLayer,
+  ProductFilter,
+} from '../types';
 
 function parseNum(v: string | null): number | undefined {
   if (!v) return undefined;
@@ -9,8 +16,27 @@ function parseNum(v: string | null): number | undefined {
 
 function readFiltersFromUrl(): ActiveFilters {
   const params = new URLSearchParams(window.location.search);
+  const countryRaw = (params.get('pais') ?? 'BR').toUpperCase();
+  const country: CountryScope =
+    countryRaw === 'MX' || countryRaw === 'CL' || countryRaw === 'AR' || countryRaw === 'LATAM'
+      ? countryRaw
+      : 'BR';
+
+  const currRaw = (params.get('moeda') ?? 'LOCAL').toUpperCase();
+  const currency: CurrencyMode =
+    currRaw === 'BRL' || currRaw === 'USD' ? currRaw : 'LOCAL';
+
   const tabRaw = params.get('aba');
-  const tab: AppTab = tabRaw === 'kpis' ? 'kpis' : tabRaw === 'modelos' ? 'modelos' : 'map';
+  const tab: AppTab =
+    tabRaw === 'kpis'
+      ? 'kpis'
+      : tabRaw === 'ml'
+        ? 'ml'
+        : tabRaw === 'repasse'
+          ? 'kpis'
+          : tabRaw === 'modelos'
+            ? 'modelos'
+            : 'map';
 
   const prodRaw = (params.get('produto') ?? 'S10').toUpperCase();
   const product: ProductFilter =
@@ -20,6 +46,8 @@ function readFiltersFromUrl(): ActiveFilters {
   const mapLayer: MapLayer = layerRaw === 'region' ? 'region' : 'state';
 
   return {
+    country,
+    currency,
     tab,
     product,
     period: params.get('periodo') || 'last_week',
@@ -30,11 +58,14 @@ function readFiltersFromUrl(): ActiveFilters {
     regionId: parseNum(params.get('regiao')),
     stateId: parseNum(params.get('uf')),
     municipalityId: parseNum(params.get('municipio')),
+    admin1Code: params.get('admin1') || undefined,
   };
 }
 
 function writeFiltersToUrl(filters: ActiveFilters): void {
   const params = new URLSearchParams();
+  if (filters.country !== 'BR') params.set('pais', filters.country);
+  if (filters.currency !== 'LOCAL') params.set('moeda', filters.currency);
   if (filters.tab !== 'map') params.set('aba', filters.tab);
   if (filters.product !== 'S10') params.set('produto', filters.product);
   if (filters.period !== 'last_week') params.set('periodo', filters.period);
@@ -49,6 +80,7 @@ function writeFiltersToUrl(filters: ActiveFilters): void {
   if (filters.regionId) params.set('regiao', String(filters.regionId));
   if (filters.stateId) params.set('uf', String(filters.stateId));
   if (filters.municipalityId) params.set('municipio', String(filters.municipalityId));
+  if (filters.admin1Code) params.set('admin1', filters.admin1Code);
 
   const query = params.toString();
   const nextUrl = query ? `${window.location.pathname}?${query}` : window.location.pathname;

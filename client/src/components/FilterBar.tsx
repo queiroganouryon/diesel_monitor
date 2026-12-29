@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Calendar, Download, Building2, MapPin, Search, X } from 'lucide-react';
 import type { ActiveFilters, FiltersMeta, ProductFilter, SearchResult } from '../types';
 import { api } from '../lib/api';
+import { useI18n } from '../context/I18nContext';
 
 interface FilterBarProps {
   filters: ActiveFilters;
@@ -11,12 +12,6 @@ interface FilterBarProps {
   exportUrl: string;
 }
 
-const PRODUCT_OPTIONS: { value: ProductFilter; label: string; short: string }[] = [
-  { value: 'S10', label: 'Diesel S10', short: 'S10' },
-  { value: 'S500', label: 'Diesel S500', short: 'S500' },
-  { value: 'ALL', label: 'Ambos', short: 'Ambos' },
-];
-
 export function FilterBar({
   filters,
   meta,
@@ -24,12 +19,19 @@ export function FilterBar({
   onSelectLocation,
   exportUrl,
 }: FilterBarProps) {
+  const { tx } = useI18n();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResult[]>([]);
   const [openDropdown, setOpenDropdown] = useState(false);
   const [searching, setSearching] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const searchBoxRef = useRef<HTMLDivElement>(null);
+
+  const productOptions: { value: ProductFilter; label: string }[] = [
+    { value: 'S10', label: tx('Diesel S10', 'Diésel S10', 'Diesel S10') },
+    { value: 'S500', label: tx('Diesel S500', 'Diésel S500', 'Diesel S500') },
+    { value: 'ALL', label: tx('Ambos', 'Ambos', 'Both') },
+  ];
 
   useEffect(() => {
     const trimmed = query.trim();
@@ -86,10 +88,10 @@ export function FilterBar({
           {/* Product segmented control */}
           <div
             role="group"
-            aria-label="Tipo de Diesel"
+            aria-label={tx('Tipo de Diesel', 'Tipo de Diésel', 'Diesel type')}
             className="inline-flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800/90"
           >
-            {PRODUCT_OPTIONS.map((opt) => {
+            {productOptions.map((opt) => {
               const active = filters.product === opt.value;
               return (
                 <button
@@ -112,7 +114,7 @@ export function FilterBar({
           <div className="relative flex items-center">
             <Calendar className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-400" />
             <select
-              aria-label="Período de análise"
+              aria-label={tx('Período de análise', 'Período de análisis', 'Analysis period')}
               value={filters.period}
               onChange={(e) => {
                 const next = e.target.value;
@@ -128,15 +130,25 @@ export function FilterBar({
               }}
               className="h-9 rounded-xl border border-slate-200 bg-slate-50/70 pl-8 pr-7 text-xs font-medium text-slate-800 transition focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100 dark:focus:border-emerald-400"
             >
-              <optgroup label="Janelas rápidas">
-                <option value="last_week">Última semana oficial</option>
-                <option value="last_4_weeks">Últimas 4 semanas</option>
-                <option value="last_90_days">Últimos 90 dias</option>
-                <option value="last_12_months">Últimos 12 meses</option>
-                <option value="custom">Intervalo personalizado...</option>
+              <optgroup label={tx('Janelas rápidas', 'Ventanas rápidas', 'Quick windows')}>
+                <option value="last_week">
+                  {tx('Última semana oficial', 'Última semana oficial', 'Latest official week')}
+                </option>
+                <option value="last_4_weeks">
+                  {tx('Últimas 4 semanas', 'Últimas 4 semanas', 'Last 4 weeks')}
+                </option>
+                <option value="last_90_days">
+                  {tx('Últimos 90 dias', 'Últimos 90 días', 'Last 90 days')}
+                </option>
+                <option value="last_12_months">
+                  {tx('Últimos 12 meses', 'Últimos 12 meses', 'Last 12 months')}
+                </option>
+                <option value="custom">
+                  {tx('Intervalo personalizado...', 'Rango personalizado...', 'Custom date range...')}
+                </option>
               </optgroup>
               {meta && meta.months.length > 0 && (
-                <optgroup label="Meses oficiais ANP">
+                <optgroup label={tx('Meses oficiais ANP', 'Meses oficiales ANP', 'Official ANP months')}>
                   {meta.months.map((m) => (
                     <option key={m.value} value={m.value}>
                       {m.label}
@@ -152,17 +164,17 @@ export function FilterBar({
             <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-1 text-xs dark:border-slate-700 dark:bg-slate-800/80">
               <input
                 type="date"
-                aria-label="Data inicial"
+                aria-label={tx('Data inicial', 'Fecha inicial', 'Start date')}
                 value={filters.startDate ?? ''}
                 min={meta?.minDate ?? undefined}
                 max={meta?.maxDate ?? undefined}
                 onChange={(e) => onUpdate({ startDate: e.target.value })}
                 className="bg-transparent text-xs font-medium text-slate-800 focus:outline-none dark:text-slate-100"
               />
-              <span className="text-slate-400">até</span>
+              <span className="text-slate-400">{tx('até', 'hasta', 'to')}</span>
               <input
                 type="date"
-                aria-label="Data final"
+                aria-label={tx('Data final', 'Fecha final', 'End date')}
                 value={filters.endDate ?? ''}
                 min={meta?.minDate ?? undefined}
                 max={meta?.maxDate ?? undefined}
@@ -176,12 +188,14 @@ export function FilterBar({
           <div className="relative flex items-center">
             <Building2 className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-400" />
             <select
-              aria-label="Bandeira do posto"
+              aria-label={tx('Bandeira do posto', 'Bandera de la estación', 'Station brand')}
               value={filters.bandeira}
               onChange={(e) => onUpdate({ bandeira: e.target.value })}
               className="h-9 max-w-[210px] rounded-xl border border-slate-200 bg-slate-50/70 pl-8 pr-7 text-xs font-medium text-slate-800 transition focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100 dark:focus:border-emerald-400"
             >
-              <option value="ALL">Todas as bandeiras</option>
+              <option value="ALL">
+                {tx('Todas as bandeiras', 'Todas las banderas', 'All brands')}
+              </option>
               {meta?.bandeiras.map((b) => (
                 <option key={b.value} value={b.value}>
                   {b.label}
@@ -215,13 +229,17 @@ export function FilterBar({
                   setOpenDropdown(false);
                 }
               }}
-              placeholder="Ir para região, estado ou município..."
+              placeholder={tx(
+                'Ir para região, estado ou município...',
+                'Ir a región, estado o municipio...',
+                'Jump to region, state or city...'
+              )}
               className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-8 pr-8 text-xs font-medium text-slate-800 placeholder:text-slate-400 transition focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-emerald-400"
             />
             {query && (
               <button
                 type="button"
-                aria-label="Limpar busca"
+                aria-label={tx('Limpar busca', 'Limpiar búsqueda', 'Clear search')}
                 onClick={() => {
                   setQuery('');
                   setResults([]);
@@ -237,7 +255,7 @@ export function FilterBar({
               <div className="thin-scroll absolute left-0 right-0 top-10 z-40 max-h-72 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-700 dark:bg-slate-900">
                 {searching && results.length === 0 ? (
                   <div className="px-3 py-2.5 text-xs text-slate-500 dark:text-slate-400">
-                    Buscando localidades IBGE...
+                    {tx('Buscando localidades IBGE...', 'Buscando localidades IBGE...', 'Searching IBGE localities...')}
                   </div>
                 ) : (
                   results.map((item, idx) => (
@@ -273,9 +291,9 @@ export function FilterBar({
                         }`}
                       >
                         {item.type === 'region'
-                          ? 'Região'
+                          ? tx('Região', 'Región', 'Region')
                           : item.type === 'state'
-                            ? 'Estado'
+                            ? tx('Estado', 'Estado', 'State')
                             : item.hasAnpCoverage
                               ? 'ANP'
                               : 'IBGE'}
@@ -290,11 +308,15 @@ export function FilterBar({
           <a
             href={exportUrl}
             download
-            title="Baixar relatório em planilha (CSV compatível com Excel) do recorte atual"
+            title={tx(
+              'Baixar relatório em planilha (CSV compatível com Excel) do recorte atual',
+              'Descargar reporte en planilla (CSV compatible con Excel) del recorte actual',
+              'Download spreadsheet report (Excel-compatible CSV) for current filter'
+            )}
             className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500"
           >
             <Download className="h-3.5 w-3.5" />
-            <span>Exportar planilha</span>
+            <span>{tx('Exportar planilha', 'Exportar CSV', 'Export CSV')}</span>
           </a>
         </div>
       </div>

@@ -347,7 +347,7 @@ const MODEL_CATALOG: Record<string, ModelMeta> = {
     isCurrent: true,
     isBaseline: false,
     color: '#059669',
-    pros: 'Combina sinais macro (Brent/Dólar) com inércia local; estável e explicável',
+    pros: 'Combina sinais macro (Brent/Dólar) com a variação recente na bomba; estável e explicável',
     cons: 'Requer manutenção das séries macro (já automatizada)',
     summary: 'Modelo ativo na aba KPIs & Previsão — balanceia precisão de nível e reação a choques externos.',
   },
