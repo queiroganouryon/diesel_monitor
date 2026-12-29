@@ -425,15 +425,15 @@ export function ArgentinaFadeeacPanel({
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
-              ICT Geral FADEEAC (Frete)
+              {tx('ICT Geral FADEEAC (Frete)', 'ICT General FADEEAC (Flete)', 'FADEEAC Overall ICT (Freight)')}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="inline-block h-0.5 w-4 border-t-2 border-dotted border-amber-500" />
-              IPC Nacional INDEC
+              {tx('IPC Nacional INDEC', 'IPC Nacional INDEC', 'INDEC National CPI')}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="inline-block h-0.5 w-4 border-t-2 border-dashed border-sky-500" />
-              Previsão ML Doméstica
+              {tx('Previsão ML Doméstica', 'Pronóstico ML Doméstico', 'Domestic ML Forecast')}
             </span>
           </div>
 
@@ -459,7 +459,7 @@ export function ArgentinaFadeeacPanel({
                       stroke={isDark ? '#64748B' : '#94A3B8'}
                       strokeDasharray="4 4"
                       label={{
-                        value: 'Previsão ML →',
+                        value: tx('Previsão ML →', 'Pronóstico ML →', 'ML Forecast →'),
                         position: 'insideTopRight',
                         fill: tickFill,
                         fontSize: 10,

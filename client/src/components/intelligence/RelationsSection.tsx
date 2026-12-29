@@ -13,6 +13,7 @@ import { GitCompare, Grid3X3, Plus, Timer, X } from 'lucide-react';
 import type { RelationEntitySummary, RelationsResponse } from '../../types';
 import { formatVariation } from '../../lib/format';
 import { useBrazilCurrency } from '../../context/CurrencyContext';
+import { useI18n } from '../../context/I18nContext';
 
 interface RelationsSectionProps {
   data: RelationsResponse | null;
@@ -86,6 +87,7 @@ export function RelationsSection({
   onFocusScope,
 }: RelationsSectionProps) {
   const { fmt, fmtAxis, unitLabel } = useBrazilCurrency();
+  const { tx } = useI18n();
   const [metricMode, setMetricMode] = useState<'base100' | 'price'>('base100');
   const [selectedKeys, setSelectedKeys] = useState<string[]>([
     'BR',
@@ -166,10 +168,24 @@ export function RelationsSection({
             </div>
             <div>
               <h2 className="text-sm font-bold text-slate-900 sm:text-base dark:text-white">
-                Variação Comparativa: Brasil, Regiões, Estados &amp; Brent
+                {tx(
+                  'Variação Comparativa: Brasil, Regiões, Estados & Brent',
+                  'Variación Comparativa: Brasil, Regiones, Estados y Brent',
+                  'Comparative Variation: Brazil, Regions, States & Brent'
+                )}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Compare quem subiu mais rápido no período ({metricMode === 'base100' ? 'Índice Base 100 no início da janela' : `Preço real em ${unitLabel}`})
+                {metricMode === 'base100'
+                  ? tx(
+                      'Compare quem subiu mais rápido no período (Índice Base 100 no início da janela)',
+                      'Compara qué mercado subió más rápido (Índice Base 100 al inicio de la ventana)',
+                      'Compare which region rose fastest (Base 100 index at window start)'
+                    )
+                  : tx(
+                      `Compare o preço real no período (${unitLabel})`,
+                      `Compara el precio real en el período (${unitLabel})`,
+                      `Compare actual price over the period (${unitLabel})`
+                    )}
               </p>
             </div>
           </div>
@@ -549,7 +565,7 @@ export function RelationsSection({
                       : 'text-slate-500 dark:text-slate-400'
                   }`}
                 >
-                  Regiões
+                  {tx('Regiões', 'Regiones', 'Regions')}
                 </button>
                 <button
                   type="button"
@@ -560,19 +576,19 @@ export function RelationsSection({
                       : 'text-slate-500 dark:text-slate-400'
                   }`}
                 >
-                  Estados
+                  {tx('Estados', 'Estados', 'States')}
                 </button>
               </div>
 
               <select
-                aria-label="Ordenar tabela relacional"
+                aria-label={tx('Ordenar tabela relacional', 'Ordenar tabla relacional', 'Sort relational table')}
                 value={tableSort}
                 onChange={(e) => setTableSort(e.target.value as typeof tableSort)}
                 className="h-7 rounded-lg border border-slate-200 bg-slate-50 px-2 text-[11px] font-semibold text-slate-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
               >
-                <option value="change">Maior alta acumulada</option>
-                <option value="brent">Maior sensibilidade Brent</option>
-                <option value="volatility">Maior volatilidade</option>
+                <option value="change">{tx('Maior alta acumulada', 'Mayor alza acumulada', 'Highest total gain')}</option>
+                <option value="brent">{tx('Maior sensibilidade Brent', 'Mayor sensibilidad Brent', 'Highest Brent sensitivity')}</option>
+                <option value="volatility">{tx('Maior volatilidade', 'Mayor volatilidad', 'Highest volatility')}</option>
                 <option value="price">Maior preço atual</option>
               </select>
             </div>
