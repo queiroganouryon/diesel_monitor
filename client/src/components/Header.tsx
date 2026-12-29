@@ -209,7 +209,7 @@ export function Header({
             )}
 
             <a
-              href="/executive"
+              href={`${(import.meta.env.BASE_URL || '/').replace(/\/?$/, '/')}executive`}
               target="_blank"
               rel="noreferrer"
               title={tx(
