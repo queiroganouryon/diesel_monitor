@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { db } from './db.js';
 import {
   getFiltersMeta,
   getMapData,
@@ -53,9 +54,80 @@ async function runSafe(label: string, fn: () => Promise<unknown>) {
   }
 }
 
+function seedPublicHistoryIfPresent() {
+  const seedPath = path.resolve(__dirname, '..', 'seed', 'latam-history-seed.json');
+  if (!fs.existsSync(seedPath)) return;
+  try {
+    const raw = JSON.parse(fs.readFileSync(seedPath, 'utf-8')) as {
+      latamHistory?: Array<{
+        country: string;
+        admin1_code: string;
+        week_start: string;
+        avg_price: number;
+        min_price: number | null;
+        max_price: number | null;
+        sample_count: number | null;
+        source: string | null;
+      }>;
+      fadeeacMonthly?: Array<{
+        ym: string;
+        rubro_code: string;
+        rubro_label: string;
+        mom_pct: number;
+        ytd_index: number | null;
+        source_url: string | null;
+      }>;
+    };
+    const insHist = db.prepare(`
+      INSERT OR IGNORE INTO latam_price_history
+        (country, admin1_code, week_start, avg_price, min_price, max_price, sample_count, source)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    let hCount = 0;
+    for (const r of raw.latamHistory ?? []) {
+      const info = insHist.run(
+        r.country,
+        r.admin1_code,
+        r.week_start,
+        r.avg_price,
+        r.min_price,
+        r.max_price,
+        r.sample_count,
+        r.source
+      );
+      if (info.changes > 0) hCount += 1;
+    }
+
+    const insFad = db.prepare(`
+      INSERT OR IGNORE INTO fadeeac_monthly
+        (ym, rubro_code, rubro_label, mom_pct, ytd_index, source_url)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `);
+    let fCount = 0;
+    for (const r of raw.fadeeacMonthly ?? []) {
+      const info = insFad.run(
+        r.ym,
+        r.rubro_code,
+        r.rubro_label,
+        r.mom_pct,
+        r.ytd_index,
+        r.source_url
+      );
+      if (info.changes > 0) fCount += 1;
+    }
+    if (hCount > 0 || fCount > 0) {
+      console.log(`[EXPORT] Seed aplicado: +${hCount} semanas LATAM, +${fCount} linhas FADEEAC`);
+    }
+  } catch (err) {
+    console.warn('[EXPORT] Aviso ao aplicar seed histórico:', err instanceof Error ? err.message : err);
+  }
+}
+
 async function main() {
   const t0 = Date.now();
   fs.mkdirSync(OUT_DIR, { recursive: true });
+
+  seedPublicHistoryIfPresent();
 
   if (SHOULD_SYNC) {
     await runSafe('IBGE localities', () => ensureIbgeLocalities());
