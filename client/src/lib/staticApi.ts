@@ -20,15 +20,31 @@ export function resolveStaticUrl(rawUrl: string): string | null {
       ? period
       : 'last_week';
 
-  if (pathname === '/api/summary') return dataUrl(`br/summary-${safePeriod}.json`);
-  if (pathname === '/api/map') {
-    const level = params.get('level') === 'region' ? 'region' : 'state';
-    return dataUrl(`br/map-${level}-${safePeriod}.json`);
+  const stateId = params.get('stateId');
+
+  if (pathname === '/api/summary') {
+    return stateId
+      ? dataUrl(`br/state/${stateId}/summary.json`)
+      : dataUrl(`br/summary-${safePeriod}.json`);
   }
-  if (pathname === '/api/ranking') return dataUrl(`br/ranking-${safePeriod}.json`);
+  if (pathname === '/api/map') {
+    const level = params.get('level');
+    if (level === 'municipality' && stateId) {
+      return dataUrl(`br/state/${stateId}/map-municipality.json`);
+    }
+    const safeLevel = level === 'region' ? 'region' : 'state';
+    return dataUrl(`br/map-${safeLevel}-${safePeriod}.json`);
+  }
+  if (pathname === '/api/ranking') {
+    return stateId
+      ? dataUrl(`br/state/${stateId}/ranking.json`)
+      : dataUrl(`br/ranking-${safePeriod}.json`);
+  }
   if (pathname === '/api/timeseries') {
     const g = params.get('granularity') === 'month' ? 'month' : 'week';
-    return dataUrl(`br/timeseries-${g}.json`);
+    return stateId
+      ? dataUrl(`br/state/${stateId}/timeseries-${g}.json`)
+      : dataUrl(`br/timeseries-${g}.json`);
   }
   if (pathname === '/api/stations') return dataUrl('br/stations.json');
 
@@ -88,6 +104,8 @@ export function resolveStaticUrl(rawUrl: string): string | null {
   // Geo Meshes
   if (pathname === '/api/geo/mesh/regions') return dataUrl('geo/mesh-regions.json');
   if (pathname === '/api/geo/mesh/states') return dataUrl('geo/mesh-states.json');
+  const brStateMesh = /^\/api\/geo\/mesh\/state\/(\d+)$/.exec(pathname);
+  if (brStateMesh) return dataUrl(`geo/mesh-state-${brStateMesh[1]}.json`);
   const latamMesh = /^\/api\/latam\/(MX|CL|AR)\/mesh$/i.exec(pathname);
   if (latamMesh) return dataUrl(`geo/latam-${latamMesh[1].toUpperCase()}.json`);
 

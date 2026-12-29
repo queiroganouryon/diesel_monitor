@@ -71,8 +71,9 @@ async function main() {
 
   // 1. Core metadata & sync status
   const syncStatus = getSyncStatus();
+  const filtersMeta = getFiltersMeta();
   writeJson('sync-status.json', syncStatus);
-  writeJson('filters.json', getFiltersMeta());
+  writeJson('filters.json', filtersMeta);
 
   // 2. Brazil default national views (S10, last_week + other key periods)
   const brPeriods = ['last_week', 'last_4_weeks', 'last_90_days', 'last_12_months'] as const;
@@ -132,13 +133,24 @@ async function main() {
     writeJson(`latam/AR/fadeeac-${hm}.json`, getArgentinaFadeeacAnalytics({ horizonMonths: hm }));
   }
 
-  // 6. Geographic Meshes (IBGE + LATAM)
+  // 6. Per-State Brazil drill-down data + Geographic Meshes (IBGE + LATAM)
   await runSafe('IBGE mesh regions', async () => {
     writeJson('geo/mesh-regions.json', await getIbgeMesh('regions'));
   });
   await runSafe('IBGE mesh states', async () => {
     writeJson('geo/mesh-states.json', await getIbgeMesh('states'));
   });
+  for (const st of filtersMeta.states) {
+    const sf: QueryFilters = { product: 'S10', period: 'last_week', bandeira: 'ALL', stateId: st.id };
+    writeJson(`br/state/${st.id}/summary.json`, getSummary(sf));
+    writeJson(`br/state/${st.id}/map-municipality.json`, getMapData(sf, 'municipality'));
+    writeJson(`br/state/${st.id}/ranking.json`, getRanking(sf));
+    writeJson(`br/state/${st.id}/timeseries-week.json`, getTimeSeries(sf, 'week'));
+    writeJson(`br/state/${st.id}/timeseries-month.json`, getTimeSeries(sf, 'month'));
+    await runSafe(`IBGE mesh state ${st.id} (${st.sigla})`, async () => {
+      writeJson(`geo/mesh-state-${st.id}.json`, await getIbgeMesh('state', st.id));
+    });
+  }
   for (const code of latamCodes) {
     await runSafe(`LATAM mesh ${code}`, async () => {
       writeJson(`geo/latam-${code}.json`, await getLatamMesh(code));
