@@ -279,7 +279,7 @@ export function LatamOverviewView({
                           className="h-3 w-3 rounded-full"
                           style={{ backgroundColor: COUNTRY_COLORS[c.code] }}
                         />
-                        <h3 className="text-sm font-bold text-slate-900 dark:text-white">{c.name}</h3>
+                        <h3 className="text-sm font-bold text-slate-900 dark:text-white">{countryName(c.code)}</h3>
                       </div>
                       <span
                         className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
@@ -295,10 +295,10 @@ export function LatamOverviewView({
                         {online && c.status === 'fallback'
                           ? `Fallback · ${formatNumber(c.stationCount)} pts`
                           : online
-                            ? `${formatNumber(c.stationCount)} postos`
+                            ? `${formatNumber(c.stationCount)} ${tx('postos', 'estaciones', 'stations')}`
                             : arFad
                               ? `FADEEAC · ${arFad.monthsCount}m`
-                              : 'Portal offline'}
+                              : tx('Portal offline', 'Portal offline', 'Portal offline')}
                       </span>
                     </div>
 
@@ -308,17 +308,19 @@ export function LatamOverviewView({
                           ? fmtUnit(c.avgBrl, c.avgUsd)
                           : arFad
                             ? formatVariation(arFad.combYtdPct)
-                            : 'Indisponível'}
+                            : tx('Indisponível', 'No disponible', 'Unavailable')}
                       </span>
                       {online && <span className="text-xs text-slate-400">/L</span>}
                       {!online && arFad && (
-                        <span className="text-[11px] font-medium text-slate-400">Gasoil YTD</span>
+                        <span className="text-[11px] font-medium text-slate-400">
+                          {tx('Gasoil YTD', 'Gasoil YTD', 'Fuel YTD')}
+                        </span>
                       )}
                       {(online || arFad) &&
                         gs?.forecastDeltaPct !== null &&
                         gs?.forecastDeltaPct !== undefined && (
                           <span
-                            title={`Previsão ML (+${horizon} sem.)`}
+                            title={tx(`Previsão ML (+${horizon} sem.)`, `Proyección ML (+${horizon} sem.)`, `ML Forecast (+${horizon}w)`)}
                             className={`ml-auto inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
                               gs.forecastDeltaPct > 0.2
                                 ? 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
@@ -352,33 +354,33 @@ export function LatamOverviewView({
                           · {compareUnit === 'USD' ? formatPrice(c.avgBrl) : `US$ ${c.avgUsd?.toFixed(2).replace('.', ',')}`}
                         </div>
                         <div>
-                          Paridade Brent:{' '}
+                          {tx('Paridade Brent:', 'Paridad Brent:', 'Brent parity:')}{' '}
                           <strong className="text-slate-700 dark:text-slate-200">
                             {c.brentSharePct?.toFixed(1).replace('.', ',')}%
                           </strong>{' '}
-                          · Câmbio 30d: {formatVariation(c.fxChange30dPct)}
+                          · {tx('Câmbio 30d:', 'Cambio 30d:', 'FX 30d:')} {formatVariation(c.fxChange30dPct)}
                         </div>
                       </div>
                     ) : arFad ? (
                       <div className="mt-1.5 space-y-1 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
                         <div>
-                          ICT Geral:{' '}
+                          {tx('ICT Geral:', 'ICT General:', 'Overall ICT:')}{' '}
                           <strong className="font-mono-num text-violet-700 dark:text-violet-300">
                             {formatVariation(arFad.genYtdPct)} YTD
                           </strong>{' '}
-                          ({formatVariation(arFad.genMomPct)} mês)
+                          ({formatVariation(arFad.genMomPct)} {tx('mês', 'mes', 'MoM')})
                         </div>
                         <div>
                           IPC INDEC:{' '}
                           <strong className="text-slate-700 dark:text-slate-200">
-                            {formatVariation(arFad.ipcMomPct)}/mês
+                            {formatVariation(arFad.ipcMomPct)}/{tx('mês', 'mes', 'MoM')}
                           </strong>{' '}
-                          · 95% interno
+                          · {tx('95% interno', '95% interno', '95% domestic')}
                         </div>
                       </div>
                     ) : (
                       <p className="mt-2 line-clamp-2 text-[11px] text-amber-700 dark:text-amber-300">
-                        {c.statusMessage || 'Clique para tentar sincronizar ou importar o CSV oficial.'}
+                        {c.statusMessage || tx('Clique para tentar sincronizar ou importar o CSV oficial.', 'Haz clic para sincronizar o importar el CSV oficial.', 'Click to retry sync or import the official CSV.')}
                       </p>
                     )}
 
@@ -411,13 +413,13 @@ export function LatamOverviewView({
                   <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5 text-[11px] font-semibold text-emerald-700 dark:border-slate-800 dark:text-emerald-400">
                     <span>
                       {c.latestDate
-                        ? `Atualizado: ${formatDateBr(c.latestDate)}`
+                        ? `${tx('Atualizado:', 'Actualizado:', 'Updated:')} ${formatDateBr(c.latestDate)}`
                         : arFad?.latestLabel
-                          ? `Boletim FADEEAC: ${arFad.latestLabel}`
-                          : 'Abrir painel'}
+                          ? `${tx('Boletim FADEEAC:', 'Boletín FADEEAC:', 'FADEEAC Bulletin:')} ${arFad.latestLabel}`
+                          : tx('Abrir painel', 'Abrir panel', 'Open dashboard')}
                     </span>
                     <span className="inline-flex items-center gap-1 transition group-hover:translate-x-0.5">
-                      Explorar <ArrowRight className="h-3 w-3" />
+                      {tx('Explorar', 'Explorar', 'Explore')} <ArrowRight className="h-3 w-3" />
                     </span>
                   </div>
                 </button>
@@ -912,10 +914,18 @@ export function LatamOverviewView({
         {/* Bar Chart */}
         <section className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs sm:p-5 xl:col-span-5 dark:border-slate-800 dark:bg-[#111827]">
           <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-            Preço Médio do Diesel na América Latina ({compareUnit === 'USD' ? 'US$/L' : 'R$/L'})
+            {tx(
+              `Preço Médio do Diesel na América Latina (${compareUnit === 'USD' ? 'US$/L' : 'R$/L'})`,
+              `Precio Promedio del Diésel en América Latina (${compareUnit === 'USD' ? 'US$/L' : 'R$/L'})`,
+              `Average Diesel Price in LATAM (${compareUnit === 'USD' ? 'US$/L' : 'R$/L'})`
+            )}
           </h3>
           <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
-            Comparação direta convertida pelo câmbio spot oficial
+            {tx(
+              'Comparação direta convertida pelo câmbio spot oficial',
+              'Comparación directa convertida al tipo de cambio spot oficial',
+              'Direct cross-country comparison at live spot FX'
+            )}
           </p>
           <div className="h-[260px] w-full">
             <ResponsiveContainer width="100%" height="100%">
@@ -963,10 +973,18 @@ export function LatamOverviewView({
         {/* 24m Brent in Local Currencies Base 100 */}
         <section className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs sm:p-5 xl:col-span-7 dark:border-slate-800 dark:bg-[#111827]">
           <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-            Pressão Cambial do Petróleo Brent por País (Índice Base 100 · 24 Meses)
+            {tx(
+              'Pressão Cambial do Petróleo Brent por País (Índice Base 100 · 24 Meses)',
+              'Presión Cambiaria del Petróleo Brent por País (Índice Base 100 · 24 Meses)',
+              'Brent Crude FX Pressure by Country (Base 100 Index · 24 Months)'
+            )}
           </h3>
           <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
-            Evolução do custo do barril Brent convertido em BRL, MXN, CLP e ARS frente ao Brent em USD
+            {tx(
+              'Evolução do custo do barril Brent convertido em BRL, MXN, CLP e ARS frente ao Brent em USD',
+              'Evolución del costo del barril Brent convertido en BRL, MXN, CLP y ARS frente al Brent en USD',
+              '24-month trajectory of Brent crude converted to BRL, MXN, CLP & ARS vs. USD Brent'
+            )}
           </p>
           <div className="h-[260px] w-full">
             <ResponsiveContainer width="100%" height="100%">
@@ -1001,7 +1019,11 @@ export function LatamOverviewView({
             <div className="mb-3 flex items-center gap-2">
               <TrendingDown className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                Top 12 Regiões / Estados Mais Baratos da LATAM
+                {tx(
+                  'Top 12 Regiões / Estados Mais Baratos da LATAM',
+                  'Top 12 Regiones / Estados Más Baratos de LATAM',
+                  'Top 12 Cheapest Regions / States in LATAM'
+                )}
               </h3>
             </div>
             <div className="divide-y divide-slate-100 text-xs dark:divide-slate-800">
@@ -1036,7 +1058,11 @@ export function LatamOverviewView({
             <div className="mb-3 flex items-center gap-2">
               <TrendingUp className="h-4 w-4 text-rose-600 dark:text-rose-400" />
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                Top 12 Regiões / Estados Mais Caros da LATAM
+                {tx(
+                  'Top 12 Regiões / Estados Mais Caros da LATAM',
+                  'Top 12 Regiones / Estados Más Caros de LATAM',
+                  'Top 12 Most Expensive Regions / States in LATAM'
+                )}
               </h3>
             </div>
             <div className="divide-y divide-slate-100 text-xs dark:divide-slate-800">

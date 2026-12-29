@@ -505,8 +505,11 @@ export function IntelligenceTab({
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/70 bg-white/70 px-4 py-2.5 text-[11px] text-slate-500 dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-400">
           <span className="inline-flex items-center gap-1.5">
             <Globe2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-            Fontes da aba preditiva: ANP (24 meses oficiais), Banco Central do Brasil SGS (Dólar PTAX até{' '}
-            {formatDateBr(macro.usd.date)}, IPCA e Selic), Petróleo Brent (BZ=F), Agência Brasil (EBC) e Google News.
+            {tx(
+              `Fontes da aba preditiva: ANP (24 meses oficiais), Banco Central do Brasil SGS (Dólar PTAX até ${formatDateBr(macro.usd.date)}, IPCA e Selic), Petróleo Brent (BZ=F), Agência Brasil (EBC) e Google News.`,
+              `Fuentes de la pestaña predictiva: ANP (24 meses oficiales), Banco Central de Brasil SGS (Dólar PTAX hasta ${formatDateBr(macro.usd.date)}, IPCA y Selic), Petróleo Brent (BZ=F), Agência Brasil (EBC) y Google News.`,
+              `Forecast tab sources: ANP (24 official months), Central Bank of Brazil SGS (USD PTAX through ${formatDateBr(macro.usd.date)}, IPCA & Selic), Brent Crude (BZ=F), Agência Brasil (EBC) & Google News.`
+            )}
           </span>
         </div>
       )}

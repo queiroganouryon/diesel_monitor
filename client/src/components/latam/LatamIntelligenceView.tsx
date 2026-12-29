@@ -796,14 +796,18 @@ export function LatamIntelligenceView({
                 className="inline-block h-0.5 w-4 border-t-2 border-dashed"
                 style={{ borderColor: forecastColor }}
               />
-              {hasOverride ? 'Cenário Simulado ("E se?")' : isMlReady ? 'Previsão Base ML' : 'Projeção Macro'}
+              {hasOverride
+                ? tx('Cenário Simulado ("E se?")', 'Escenario Simulado ("¿Y si?")', 'What-If Scenario')
+                : isMlReady
+                  ? tx('Previsão Base ML', 'Pronóstico Base ML', 'ML Base Forecast')
+                  : tx('Projeção Macro', 'Proyección Macro', 'Macro Projection')}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span
                 className="inline-block h-2.5 w-4 rounded-xs"
                 style={{ backgroundColor: forecastColor, opacity: 0.24 }}
               />
-              IC 80% / 95%
+              {tx('IC 80% / 95%', 'IC 80% / 95%', '80% / 95% CI')}
             </span>
           </div>
 
@@ -839,7 +843,7 @@ export function LatamIntelligenceView({
                       stroke={isDark ? '#475569' : '#94A3B8'}
                       strokeDasharray="4 4"
                       label={{
-                        value: 'Hoje / Previsão →',
+                        value: tx('Hoje / Previsão →', 'Hoy / Pronóstico →', 'Today / Forecast →'),
                         position: 'insideTopRight',
                         fill: tickFill,
                         fontSize: 10,

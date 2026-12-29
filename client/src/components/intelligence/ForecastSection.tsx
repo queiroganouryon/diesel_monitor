@@ -537,14 +537,14 @@ export function ForecastSection({
               />
               {isCustomScenario
                 ? scenario.applyEventsPulse
-                  ? 'Projeção + Eventos / Cenário'
-                  : 'Cenário Simulado ("E se?")'
-                : 'Previsão Base ML'}
+                  ? tx('Projeção + Eventos / Cenário', 'Proyección + Eventos / Escenario', 'Forecast + Events / Scenario')
+                  : tx('Cenário Simulado ("E se?")', 'Escenario Simulado ("¿Y si?")', 'What-If Scenario')
+                : tx('Previsão Base ML', 'Pronóstico Base ML', 'ML Base Forecast')}
             </span>
             {isCustomScenario && (
               <span className="inline-flex items-center gap-1.5 text-slate-400">
                 <span className="inline-block h-0.5 w-4 border-t-2 border-dotted border-slate-400" />
-                Previsão Base
+                {tx('Previsão Base', 'Pronóstico Base', 'Base Forecast')}
               </span>
             )}
             <span className="inline-flex items-center gap-1.5">
@@ -552,12 +552,12 @@ export function ForecastSection({
                 className="inline-block h-2.5 w-4 rounded-xs"
                 style={{ backgroundColor: forecastColor, opacity: 0.25 }}
               />
-              IC 80% / 95%
+              {tx('IC 80% / 95%', 'IC 80% / 95%', '80% / 95% CI')}
             </span>
             {showEvents && (
               <span className="inline-flex items-center gap-1.5 text-rose-600 dark:text-rose-400">
                 <span className="h-2.5 w-2.5 rounded-full border-2 border-white bg-rose-500 shadow-xs dark:border-slate-900" />
-                Pin de Evento (passe o mouse)
+                {tx('Pin de Evento (passe o mouse)', 'Marcador de Evento (pasa el mouse)', 'Event Pin (hover)')}
               </span>
             )}
           </div>
@@ -596,7 +596,7 @@ export function ForecastSection({
                       stroke={isDark ? '#475569' : '#94A3B8'}
                       strokeDasharray="4 4"
                       label={{
-                        value: 'Hoje / Previsão →',
+                        value: tx('Hoje / Previsão →', 'Hoy / Pronóstico →', 'Today / Forecast →'),
                         position: 'insideTopRight',
                         fill: tickFill,
                         fontSize: 10,
